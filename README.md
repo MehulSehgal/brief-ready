@@ -2,38 +2,45 @@
 
 **Ask first. Build second.**
 
-BriefReady turns a client's short, ambiguous message into an editable project brief and a prioritized list of follow-up questions. It labels eight scope decisions as confirmed, unclear, or missing; every confirmed item links to the exact words that support it.
+BriefReady turns a client's message into an evidence-backed project brief and a prioritized list of follow-up questions. It checks eight scope categories—pages, features, content, design, deadline, budget, responsibilities, and definition of done—and keeps the original request available for review.
 
 ## Run locally
 
-Requires Python 3.10+; no packages, API keys, database, or external services are needed.
+Requires Node.js 22.18 or newer.
 
-```bash
-python3 server.py
-```
+1. Install dependencies:
 
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000). Stop the server with Ctrl+C. Choose a different port with `python3 server.py --port 8001`.
+   ```bash
+   npm install
+   ```
+
+2. Copy `.env.example` to `.env.local` and set `GEMINI_API_KEY` to a key from Google AI Studio. The key is used only by the server-side API; never add it to frontend code or commit it.
+3. Start the full app and API:
+
+   ```bash
+   npm run dev:vercel -- --local
+   ```
+
+The Vercel development server prints the local URL. Without an API key, the app still loads and the analysis endpoint returns an explicit configuration error.
 
 ## Deploy to Vercel
 
-1. Import this GitHub repository into Vercel.
-2. Keep the **Other** framework preset, with no build or install command. The included `vercel.json` serves `public/` and lets Vercel map `api/analyze.py` to `/api/analyze`.
-3. Deploy. No environment variables or third-party API keys are needed.
+1. Import the `brief-ready` GitHub repository into Vercel.
+2. Set the **Root Directory** to `.` and **Framework Preset** to **Vite**. Vercel detects the build command (`npm run build`) and output directory (`dist`); leave the install command at its default.
+3. Add `GEMINI_API_KEY` as an environment variable for the deployment environments you use. Optionally set `GEMINI_MODEL`; the default is the lower-cost `gemini-3.5-flash-lite` model.
+4. Deploy.
 
-## Try it
+The API key must be configured in Vercel's server-side environment variables. Do not use a `VITE_` prefix, which would expose it to the browser.
 
-Load the included example or paste a request of up to 10,000 characters, then select **Build my brief**. Edit the draft fields, click a supporting quote to select it in the original, and copy the brief and open questions. Try a precise deadline and budget as well as vague words such as "modern" and "quickly."
+## How it works
 
-The prototype uses conservative, deterministic rules instead of an LLM. It does not save, upload, or transmit pasted text. **Confirmed** means the text matched a rule and its quoted evidence appears verbatim in the request—not that an AI or a person verified the client's intent. Review the draft before sending it.
+Each analysis makes one request to Google Gemini. The server validates the response and checks every supporting quote against the original text; unsupported confirmed claims are downgraded to unclear, and absent checklist categories are added as missing. The dashboard lets you filter and edit requirements, review source evidence, manage questions, update the project brief, copy it, or print/save it as a PDF.
 
-## Tests
+BriefReady does not use accounts or a database and does not save pasted requests. Request text is sent to Google Gemini for analysis, so remove confidential details before using the app. AI output is a draft, not a client-approved scope; review it before sharing.
+
+## Tests and production build
 
 ```bash
-python3 -m unittest discover -s tests -v
+npm test
+npm run build
 ```
-
-## Stack
-
-- Python standard-library HTTP server and JSON analysis API
-- Responsive HTML, CSS, and browser JavaScript (no build step)
-- Fixed checklist: pages, features, content, design, deadline, budget, responsibilities, and definition of done

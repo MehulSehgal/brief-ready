@@ -1,0 +1,327 @@
+import { useMemo, useState } from "react";
+import {
+  ArrowLeft,
+  Check,
+  CircleHelp,
+  Copy,
+  Pencil,
+  Plus,
+  Printer,
+  Sparkles,
+} from "lucide-react";
+import { countSettledCategories, formatBrief } from "../lib/brief.ts";
+import {
+  categories,
+  categoryLabel,
+  type AnalysisResult,
+  type FollowUpQuestion,
+  type ProjectBrief,
+  type Requirement,
+  type RequirementFilter,
+} from "../types.ts";
+import ProjectBriefEditor from "./ProjectBriefEditor.tsx";
+import QuestionsPanel from "./QuestionsPanel.tsx";
+
+interface AnalysisDashboardProps {
+  originalRequest: string;
+  analysis: AnalysisResult;
+  onAnalysisChange: (analysis: AnalysisResult) => void;
+  questions: FollowUpQuestion[];
+  onQuestionsChange: (questions: FollowUpQuestion[]) => void;
+  brief: ProjectBrief;
+  onBriefChange: (brief: ProjectBrief) => void;
+  onNewAnalysis: () => void;
+}
+
+const filterOptions: { id: RequirementFilter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "confirmed", label: "Confirmed" },
+  { id: "unclear", label: "Unclear" },
+  { id: "missing", label: "Missing" },
+];
+
+export default function AnalysisDashboard({
+  originalRequest,
+  analysis,
+  onAnalysisChange,
+  questions,
+  onQuestionsChange,
+  brief,
+  onBriefChange,
+  onNewAnalysis,
+}: AnalysisDashboardProps) {
+  const [filter, setFilter] = useState<RequirementFilter>("all");
+  const [activeRequirementId, setActiveRequirementId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [isEditingBrief, setIsEditingBrief] = useState(false);
+  const settled = countSettledCategories(analysis);
+
+  const visibleRequirements = useMemo(
+    () =>
+      analysis.requirements.filter(
+        (requirement) => filter === "all" || requirement.status === filter,
+      ),
+    [analysis.requirements, filter],
+  );
+
+  function editRequirement(id: string, item: string) {
+    onAnalysisChange({
+      ...analysis,
+      requirements: analysis.requirements.map((requirement) =>
+        requirement.id === id
+          ? {
+              ...requirement,
+              item,
+              status: "unclear",
+              explanation: "Edited by you. Recheck this change against the original request.",
+            }
+          : requirement,
+      ),
+    });
+  }
+
+  async function copyText(text: string, successMessage: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setNotice(successMessage);
+    } catch {
+      setNotice("Clipboard access was blocked. Select and copy the text manually.");
+    }
+    window.setTimeout(() => setNotice(null), 3_500);
+  }
+
+  return (
+    <main className="dashboard-page">
+      <div className="mx-auto max-w-7xl px-5 pb-16 pt-9 sm:px-8">
+        <div className="dashboard-heading no-print">
+          <div>
+            <button className="back-link" onClick={onNewAnalysis}><ArrowLeft size={14} /> New request</button>
+            <p className="eyebrow mt-5"><span className="eyebrow-dash" /> STEP 02 <span className="text-slate-300">/</span> REVIEW BEFORE YOU SEND</p>
+            <h1 className="page-title">Your brief, <em>with receipts.</em></h1>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">{analysis.summary}</p>
+          </div>
+          <div className="readiness-panel">
+            <div className="flex items-end justify-between gap-4">
+              <div><span className="section-label">CATEGORIES SETTLED</span><p className="mt-1 text-2xl font-bold">{settled}<span className="text-base font-medium text-slate-400"> / 8</span></p></div>
+              <span className="readiness-icon"><Check size={18} /></span>
+            </div>
+            <div className="readiness-meter" role="progressbar" aria-label="Categories settled" aria-valuemin={0} aria-valuemax={8} aria-valuenow={settled}>
+              <span style={{ width: `${(settled / 8) * 100}%` }} />
+            </div>
+            <p className="mt-2 text-[11px] leading-4 text-slate-500">Information completeness—not a guarantee that the project is ready.</p>
+          </div>
+        </div>
+
+        <div className="analysis-grid mt-8">
+          <section className="source-panel">
+            <div className="panel-title">
+              <div><span className="section-label text-coral">THE SOURCE</span><h2>Original request</h2></div>
+              <span className="text-[11px] text-slate-400">Exact wording</span>
+            </div>
+            <div className="source-legend">
+              <span><i className="legend-swatch confirmed" /> Confirmed</span>
+              <span><i className="legend-swatch unclear" /> Unclear</span>
+              <span><i className="legend-swatch missing" /> Missing in brief</span>
+            </div>
+            <HighlightedRequest
+              request={originalRequest}
+              requirements={analysis.requirements}
+              activeId={activeRequirementId}
+            />
+            <div className="source-note"><CircleHelp size={14} /> Click a quote in the brief to find it here.</div>
+          </section>
+
+          <section className="requirements-panel">
+            <div className="panel-title">
+              <div><span className="section-label text-coral">THE FIRST DRAFT</span><h2>Requirements</h2></div>
+              <span className="count-pill">{analysis.requirements.length} items</span>
+            </div>
+            <div className="filter-bar" role="group" aria-label="Filter requirements">
+              {filterOptions.map((option) => (
+                <button
+                  key={option.id}
+                  className={`filter-tab ${filter === option.id ? "active" : ""}`}
+                  onClick={() => setFilter(option.id)}
+                  aria-pressed={filter === option.id}
+                >
+                  {option.label}
+                  {option.id !== "all" && <span>{analysis.requirements.filter((item) => item.status === option.id).length}</span>}
+                </button>
+              ))}
+            </div>
+            <div className="requirement-list">
+              {visibleRequirements.map((requirement) => (
+                <RequirementCard
+                  key={requirement.id}
+                  requirement={requirement}
+                  active={requirement.id === activeRequirementId}
+                  onEdit={(item) => editRequirement(requirement.id, item)}
+                  onShowEvidence={() => {
+                    setActiveRequirementId(requirement.id);
+                    document.getElementById("source-request")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                  }}
+                />
+              ))}
+            </div>
+          </section>
+        </div>
+
+        <section className="questions-panel mt-7 no-print">
+          <div className="panel-title">
+            <div><span className="section-label text-coral">THE NEXT CONVERSATION</span><h2>Questions to ask</h2></div>
+            <button
+              className="subtle-action"
+              onClick={() => onQuestionsChange([
+                ...questions,
+                { id: crypto.randomUUID(), text: "", priority: "medium", relatedCategory: "pages" },
+              ])}
+            >
+              <Plus size={15} /> Add question
+            </button>
+          </div>
+          <QuestionsPanel
+            questions={questions}
+            onChange={onQuestionsChange}
+            onCopy={() => copyText(
+              questions
+                .map((question) => question.text.trim())
+                .filter(Boolean)
+                .map((text, index) => `${index + 1}. ${text}`)
+                .join("\n"),
+              "Questions copied.",
+            )}
+          />
+        </section>
+
+        <section className="printable-brief mt-7">
+          <div className="panel-title brief-editor-heading no-print">
+            <div><span className="section-label text-coral">THE HANDOFF</span><h2>Editable project brief</h2></div>
+            <div className="flex flex-wrap gap-2">
+              <button className="secondary-button compact" onClick={() => setIsEditingBrief((value) => !value)}>
+                <Pencil size={14} /> {isEditingBrief ? "Done editing" : "Edit brief"}
+              </button>
+              <button className="secondary-button compact" onClick={() => copyText(formatBrief(brief), "Project brief copied.")}>
+                <Copy size={14} /> Copy brief
+              </button>
+              <button className="secondary-button compact" onClick={() => window.print()}>
+                <Printer size={14} /> Download PDF
+              </button>
+            </div>
+          </div>
+          <ProjectBriefEditor
+            brief={brief}
+            isEditing={isEditingBrief}
+            onChange={onBriefChange}
+          />
+        </section>
+
+        {notice && <div className="toast no-print" role="status">{notice}</div>}
+
+        <div className="mt-7 flex items-start gap-2 rounded-xl bg-sand/70 p-4 text-xs leading-5 text-slate-600 no-print">
+          <Sparkles size={15} className="mt-0.5 shrink-0 text-coral" />
+          <p className="m-0"><strong className="text-ink">Human review matters.</strong> The AI draft can miss context. Confirm the scope with your client before you start work or quote a price.</p>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function HighlightedRequest({
+  request,
+  requirements,
+  activeId,
+}: {
+  request: string;
+  requirements: Requirement[];
+  activeId: string | null;
+}) {
+  const evidence = requirements.filter(
+    (item) =>
+      item.evidence &&
+      item.evidenceStart !== null &&
+      item.evidenceEnd !== null &&
+      request.slice(item.evidenceStart, item.evidenceEnd) === item.evidence,
+  );
+  const points = Array.from(
+    new Set([0, request.length, ...evidence.flatMap((item) => [item.evidenceStart!, item.evidenceEnd!])]),
+  ).sort((left, right) => left - right);
+
+  return (
+    <div id="source-request" className="source-text" aria-label="Original request, word for word">
+      {points.slice(0, -1).map((start, index) => {
+        const end = points[index + 1];
+        const activeEvidence = evidence.find(
+          (item) => item.evidenceStart! <= start && item.evidenceEnd! >= end && item.id === activeId,
+        );
+        const match = activeEvidence ?? evidence.find(
+          (item) => item.evidenceStart! <= start && item.evidenceEnd! >= end,
+        );
+        if (!match) return <span key={`${start}-${end}`}>{request.slice(start, end)}</span>;
+        return (
+          <mark
+            key={`${start}-${end}`}
+            id={start === match.evidenceStart ? `evidence-${match.id}` : undefined}
+            className={`evidence-mark ${match.status} ${match.id === activeId ? "selected" : ""}`}
+          >
+            {request.slice(start, end)}
+          </mark>
+        );
+      })}
+    </div>
+  );
+}
+
+function RequirementCard({
+  requirement,
+  active,
+  onEdit,
+  onShowEvidence,
+}: {
+  requirement: Requirement;
+  active: boolean;
+  onEdit: (item: string) => void;
+  onShowEvidence: () => void;
+}) {
+  const [isEditing, setIsEditing] = useState(false);
+  return (
+    <article className={`requirement-card ${active ? "selected" : ""}`}>
+      <div className="flex items-center justify-between gap-3">
+        <span className="section-label">{categoryLabel(requirement.category)}</span>
+        <span className={`status-badge ${requirement.status}`}>{requirement.status}</span>
+      </div>
+      {isEditing ? (
+        <label className="mt-2 block">
+          <span className="sr-only">Edit {categoryLabel(requirement.category)} requirement</span>
+          <textarea
+            autoFocus
+            className="requirement-edit"
+            value={requirement.item}
+            rows={2}
+            onChange={(event) => onEdit(event.target.value)}
+            onBlur={() => setIsEditing(false)}
+          />
+        </label>
+      ) : (
+        <button
+          className="requirement-item"
+          onClick={onShowEvidence}
+          disabled={!requirement.evidence}
+          title={requirement.evidence ? "Show supporting quote in original request" : "No source text to highlight"}
+        >
+          {requirement.item}
+        </button>
+      )}
+      <p className="requirement-explanation">{requirement.explanation}</p>
+      {requirement.evidence ? (
+        <button className="evidence-quote" onClick={onShowEvidence}>
+          <span aria-hidden="true">“</span>{requirement.evidence}<span aria-hidden="true">”</span>
+        </button>
+      ) : (
+        <p className="no-evidence">No usable source text in the original request.</p>
+      )}
+      <button className="edit-requirement no-print" onClick={() => setIsEditing((value) => !value)}>
+        <Pencil size={12} /> {isEditing ? "Close" : "Edit"}
+      </button>
+    </article>
+  );
+}

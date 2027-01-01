@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type KeyboardEvent } from "react";
 import {
   ArrowLeft,
   Check,
@@ -49,6 +49,14 @@ const filterOptions: { id: RequirementFilter; label: string }[] = [
   { id: "missing", label: "Missing" },
 ];
 
+type ResultsTab = "requirements" | "questions" | "brief";
+
+const resultsTabs: { id: ResultsTab; label: string }[] = [
+  { id: "requirements", label: "Requirements" },
+  { id: "questions", label: "Questions" },
+  { id: "brief", label: "Brief" },
+];
+
 export default function AnalysisDashboard({
   originalRequest,
   analysis,
@@ -60,6 +68,7 @@ export default function AnalysisDashboard({
   onNewAnalysis,
 }: AnalysisDashboardProps) {
   const [filter, setFilter] = useState<RequirementFilter>("all");
+  const [activeTab, setActiveTab] = useState<ResultsTab>("requirements");
   const [activeRequirementId, setActiveRequirementId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [isEditingBrief, setIsEditingBrief] = useState(false);
@@ -72,6 +81,25 @@ export default function AnalysisDashboard({
       ),
     [analysis.requirements, filter],
   );
+
+  function handleTabKeyDown(
+    event: KeyboardEvent<HTMLButtonElement>,
+    currentIndex: number,
+  ) {
+    let nextIndex: number;
+    if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % resultsTabs.length;
+    else if (event.key === "ArrowLeft") {
+      nextIndex = (currentIndex - 1 + resultsTabs.length) % resultsTabs.length;
+    }
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = resultsTabs.length - 1;
+    else return;
+
+    event.preventDefault();
+    const nextTab = resultsTabs[nextIndex];
+    setActiveTab(nextTab.id);
+    document.getElementById(`results-tab-${nextTab.id}`)?.focus();
+  }
 
   function editRequirement(id: string, item: string) {
     const requirements: Requirement[] = analysis.requirements.map((requirement) =>
@@ -148,113 +176,161 @@ export default function AnalysisDashboard({
           </div>
         </div>
 
-        <div className="analysis-grid mt-8">
-          <section className="source-panel">
-            <div className="panel-title">
-              <div><span className="section-label text-coral">THE SOURCE</span><h2>Original request</h2></div>
-              <span className="text-[11px] text-slate-400">Exact wording</span>
-            </div>
-            <div className="source-legend">
-              <span><i className="legend-swatch confirmed" /> Confirmed</span>
-              <span><i className="legend-swatch unclear" /> Unclear</span>
-              <span><i className="legend-swatch missing" /> Missing in brief</span>
-            </div>
-            <HighlightedRequest
-              request={originalRequest}
-              requirements={analysis.requirements}
-              activeId={activeRequirementId}
-            />
-            <div className="source-note"><CircleHelp size={14} /> Click a quote in the brief to find it here.</div>
-          </section>
+        <div
+          className="results-tabs no-print"
+          role="tablist"
+          aria-label="Brief sections"
+          aria-orientation="horizontal"
+        >
+          {resultsTabs.map((tab, index) => (
+            <button
+              key={tab.id}
+              id={`results-tab-${tab.id}`}
+              type="button"
+              role="tab"
+              className="results-tab"
+              aria-selected={activeTab === tab.id}
+              aria-controls={`results-panel-${tab.id}`}
+              tabIndex={activeTab === tab.id ? 0 : -1}
+              onClick={() => setActiveTab(tab.id)}
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
 
-          <section className="requirements-panel">
+        <div
+          id="results-panel-requirements"
+          className="results-tab-panel"
+          role="tabpanel"
+          aria-labelledby="results-tab-requirements"
+          hidden={activeTab !== "requirements"}
+        >
+          <div className="analysis-grid">
+            <section className="source-panel">
+              <div className="panel-title">
+                <div><span className="section-label text-coral">THE SOURCE</span><h2>Original request</h2></div>
+                <span className="text-[11px] text-slate-400">Exact wording</span>
+              </div>
+              <div className="source-legend">
+                <span><i className="legend-swatch confirmed" /> Confirmed</span>
+                <span><i className="legend-swatch unclear" /> Unclear</span>
+                <span><i className="legend-swatch missing" /> Missing in brief</span>
+              </div>
+              <HighlightedRequest
+                request={originalRequest}
+                requirements={analysis.requirements}
+                activeId={activeRequirementId}
+              />
+              <div className="source-note"><CircleHelp size={14} /> Click a quote in the brief to find it here.</div>
+            </section>
+
+            <section className="requirements-panel">
+              <div className="panel-title">
+                <div><span className="section-label text-coral">THE FIRST DRAFT</span><h2>Requirements</h2></div>
+                <span className="count-pill">{analysis.requirements.length} items</span>
+              </div>
+              <div className="filter-bar" role="group" aria-label="Filter requirements">
+                {filterOptions.map((option) => (
+                  <button
+                    key={option.id}
+                    className={`filter-tab ${filter === option.id ? "active" : ""}`}
+                    onClick={() => setFilter(option.id)}
+                    aria-pressed={filter === option.id}
+                  >
+                    {option.label}
+                    {option.id !== "all" && <span>{analysis.requirements.filter((item) => item.status === option.id).length}</span>}
+                  </button>
+                ))}
+              </div>
+              <div className="requirement-list">
+                {visibleRequirements.map((requirement) => (
+                  <RequirementCard
+                    key={requirement.id}
+                    requirement={requirement}
+                    active={requirement.id === activeRequirementId}
+                    onEdit={(item) => editRequirement(requirement.id, item)}
+                    onStatusChange={(status) => setRequirementStatus(requirement.id, status)}
+                    onShowEvidence={() => showEvidence(requirement)}
+                  />
+                ))}
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <div
+          id="results-panel-questions"
+          className="results-tab-panel"
+          role="tabpanel"
+          aria-labelledby="results-tab-questions"
+          hidden={activeTab !== "questions"}
+        >
+          <section className="questions-panel no-print">
             <div className="panel-title">
-              <div><span className="section-label text-coral">THE FIRST DRAFT</span><h2>Requirements</h2></div>
-              <span className="count-pill">{analysis.requirements.length} items</span>
+              <div><span className="section-label text-coral">THE NEXT CONVERSATION</span><h2>Questions to ask</h2></div>
+              <button
+                className="subtle-action"
+                onClick={() => onQuestionsChange([
+                  ...questions,
+                  { id: crypto.randomUUID(), text: "", priority: "medium", relatedCategory: "pages" },
+                ])}
+              >
+                <Plus size={15} /> Add question
+              </button>
             </div>
-            <div className="filter-bar" role="group" aria-label="Filter requirements">
-              {filterOptions.map((option) => (
-                <button
-                  key={option.id}
-                  className={`filter-tab ${filter === option.id ? "active" : ""}`}
-                  onClick={() => setFilter(option.id)}
-                  aria-pressed={filter === option.id}
-                >
-                  {option.label}
-                  {option.id !== "all" && <span>{analysis.requirements.filter((item) => item.status === option.id).length}</span>}
-                </button>
-              ))}
-            </div>
-            <div className="requirement-list">
-              {visibleRequirements.map((requirement) => (
-                <RequirementCard
-                  key={requirement.id}
-                  requirement={requirement}
-                  active={requirement.id === activeRequirementId}
-                  onEdit={(item) => editRequirement(requirement.id, item)}
-                  onStatusChange={(status) => setRequirementStatus(requirement.id, status)}
-                  onShowEvidence={() => showEvidence(requirement)}
-                />
-              ))}
-            </div>
+            <QuestionsPanel
+              questions={questions}
+              onChange={onQuestionsChange}
+              onCopy={() => copyText(
+                questions
+                  .map((question) => question.text.trim())
+                  .filter(Boolean)
+                  .map((text, index) => `${index + 1}. ${text}`)
+                  .join("\n"),
+                "Questions copied.",
+              )}
+              onCopyAsMessage={() => copyText(
+                formatQuestionsAsMessage(questions),
+                "Message copied.",
+              )}
+            />
           </section>
         </div>
 
-        <section className="questions-panel mt-7 no-print">
-          <div className="panel-title">
-            <div><span className="section-label text-coral">THE NEXT CONVERSATION</span><h2>Questions to ask</h2></div>
-            <button
-              className="subtle-action"
-              onClick={() => onQuestionsChange([
-                ...questions,
-                { id: crypto.randomUUID(), text: "", priority: "medium", relatedCategory: "pages" },
-              ])}
-            >
-              <Plus size={15} /> Add question
-            </button>
-          </div>
-          <QuestionsPanel
-            questions={questions}
-            onChange={onQuestionsChange}
-            onCopy={() => copyText(
-              questions
-                .map((question) => question.text.trim())
-                .filter(Boolean)
-                .map((text, index) => `${index + 1}. ${text}`)
-                .join("\n"),
-              "Questions copied.",
-            )}
-            onCopyAsMessage={() => copyText(
-              formatQuestionsAsMessage(questions),
-              "Message copied.",
-            )}
-          />
-        </section>
-
-        <section className="printable-brief mt-7">
-          <div className="panel-title brief-editor-heading no-print">
-            <div><span className="section-label text-coral">THE HANDOFF</span><h2>Editable project brief</h2></div>
-            <div className="flex flex-wrap gap-2">
-              <button className="secondary-button compact" onClick={() => setIsEditingBrief((value) => !value)}>
-                <Pencil size={14} /> {isEditingBrief ? "Done editing" : "Edit brief"}
-              </button>
-              <button className="secondary-button compact" onClick={() => copyText(formatBrief(brief), "Project brief copied.")}>
-                <Copy size={14} /> Copy brief
-              </button>
-              <button className="secondary-button compact" onClick={downloadBrief}>
-                <Download size={14} /> Download TXT
-              </button>
-              <button className="secondary-button compact" onClick={() => window.print()}>
-                <Printer size={14} /> Download PDF
-              </button>
+        <div
+          id="results-panel-brief"
+          className="results-tab-panel"
+          role="tabpanel"
+          aria-labelledby="results-tab-brief"
+          hidden={activeTab !== "brief"}
+        >
+          <section className="printable-brief">
+            <div className="panel-title brief-editor-heading no-print">
+              <div><span className="section-label text-coral">THE HANDOFF</span><h2>Editable project brief</h2></div>
+              <div className="flex flex-wrap gap-2">
+                <button className="secondary-button compact" onClick={() => setIsEditingBrief((value) => !value)}>
+                  <Pencil size={14} /> {isEditingBrief ? "Done editing" : "Edit brief"}
+                </button>
+                <button className="secondary-button compact" onClick={() => copyText(formatBrief(brief), "Project brief copied.")}>
+                  <Copy size={14} /> Copy brief
+                </button>
+                <button className="secondary-button compact" onClick={downloadBrief}>
+                  <Download size={14} /> Download TXT
+                </button>
+                <button className="secondary-button compact" onClick={() => window.print()}>
+                  <Printer size={14} /> Download PDF
+                </button>
+              </div>
             </div>
-          </div>
-          <ProjectBriefEditor
-            brief={brief}
-            isEditing={isEditingBrief}
-            onChange={onBriefChange}
-          />
-        </section>
+            <ProjectBriefEditor
+              brief={brief}
+              isEditing={isEditingBrief}
+              onChange={onBriefChange}
+            />
+          </section>
+        </div>
 
         {notice && <div className="toast no-print" role="status">{notice}</div>}
 

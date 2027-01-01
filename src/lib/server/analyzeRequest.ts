@@ -658,6 +658,28 @@ const classifiers: Record<Category, (text: string) => Requirement> = {
   definition_of_done: classifyDefinitionOfDone,
 };
 
+function questionForRequirement(requirement: Requirement): string {
+  const defaultQuestion = categories.find(
+    (category) => category.id === requirement.category,
+  )!.question;
+  if (
+    requirement.category !== "design" ||
+    requirement.status !== "unclear" ||
+    !/^To be confirmed:/i.test(requirement.item)
+  ) {
+    return defaultQuestion;
+  }
+
+  const styleWords = requirement.item
+    .replace(/^To be confirmed:\s*/i, "")
+    .split(",")
+    .map((word) => word.trim())
+    .filter(Boolean);
+  if (!styleWords.length) return defaultQuestion;
+  const quotedWords = styleWords.map((word) => `'${word}'`).join(" and ");
+  return `When you say ${quotedWords}, is there a site you like?`;
+}
+
 export function analyzeRequest(requestText: string): AnalysisResult {
   if (!requestText.trim()) throw new Error("Paste a client request to get started.");
   if (requestText.length > MAX_REQUEST_LENGTH) {
@@ -669,7 +691,7 @@ export function analyzeRequest(requestText: string): AnalysisResult {
     .filter((requirement) => requirement.status !== "confirmed")
     .map((requirement) => ({
       id: `question-${requirement.category}`,
-      text: categories.find((category) => category.id === requirement.category)!.question,
+      text: questionForRequirement(requirement),
       priority: priorityByCategory[requirement.category],
       relatedCategory: requirement.category,
     }))

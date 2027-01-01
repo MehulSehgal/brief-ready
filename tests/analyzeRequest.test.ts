@@ -215,6 +215,17 @@ test("treats relative timing as unclear until a calendar date is agreed", () => 
   }
 });
 
+test("quotes vague design words in the follow-up question", () => {
+  const questions = analyzeRequest("Use a modern and clean style.")
+    .questions;
+  const designQuestion = questions.find((question) => question.relatedCategory === "design");
+
+  assert.equal(
+    designQuestion?.text,
+    "When you say 'modern' and 'clean', is there a site you like?",
+  );
+});
+
 test("does not confirm impossible calendar dates", () => {
   const invalid = analyzeRequest("Deliver by February 30, 2027.")
     .requirements.find((item) => item.category === "deadline");

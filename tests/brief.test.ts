@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { analyzeRequest } from "../src/lib/server/analyzeRequest.ts";
+import { createBrief, syncBriefWithAnalysis } from "../src/lib/brief.ts";
+
+test("updates generated brief sections after a requirement changes", () => {
+  const original = analyzeRequest("We need a contact form.");
+  const questions = original.questions;
+  const currentBrief = createBrief(original, questions);
+  const updated = {
+    ...original,
+    requirements: original.requirements.map((requirement) =>
+      requirement.category === "features"
+        ? { ...requirement, item: "Contact form and spam protection", status: "unclear" as const }
+        : requirement,
+    ),
+  };
+
+  const synchronized = syncBriefWithAnalysis(currentBrief, original, updated, questions);
+
+  assert.match(synchronized.confirmed, /None identified/);
+  assert.match(synchronized.unclear, /Contact form and spam protection/);
+});
+
+test("preserves brief sections the user already customized", () => {
+  const original = analyzeRequest("We need a contact form.");
+  const currentBrief = { ...createBrief(original, original.questions), overview: "My custom overview." };
+  const updated = {
+    ...original,
+    requirements: original.requirements.map((requirement) =>
+      requirement.category === "features" ? { ...requirement, item: "Updated form" } : requirement,
+    ),
+  };
+
+  const synchronized = syncBriefWithAnalysis(currentBrief, original, updated, original.questions);
+
+  assert.equal(synchronized.overview, "My custom overview.");
+  assert.match(synchronized.confirmed, /Updated form/);
+});

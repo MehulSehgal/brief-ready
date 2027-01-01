@@ -9,7 +9,11 @@ import {
   Printer,
   Sparkles,
 } from "lucide-react";
-import { countSettledCategories, formatBrief } from "../lib/brief.ts";
+import {
+  countSettledCategories,
+  formatBrief,
+  syncBriefWithAnalysis,
+} from "../lib/brief.ts";
 import {
   categories,
   categoryLabel,
@@ -65,7 +69,7 @@ export default function AnalysisDashboard({
   );
 
   function editRequirement(id: string, item: string) {
-    onAnalysisChange({
+    const nextAnalysis: AnalysisResult = {
       ...analysis,
       requirements: analysis.requirements.map((requirement) =>
         requirement.id === id
@@ -77,7 +81,9 @@ export default function AnalysisDashboard({
             }
           : requirement,
       ),
-    });
+    };
+    onAnalysisChange(nextAnalysis);
+    onBriefChange(syncBriefWithAnalysis(brief, analysis, nextAnalysis, questions));
   }
 
   async function copyText(text: string, successMessage: string) {

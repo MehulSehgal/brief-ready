@@ -35,6 +35,47 @@ export function createBrief(
   };
 }
 
+export function syncBriefWithAnalysis(
+  currentBrief: ProjectBrief,
+  previousAnalysis: AnalysisResult,
+  nextAnalysis: AnalysisResult,
+  questions: FollowUpQuestion[],
+): ProjectBrief {
+  const previousDraft = createBrief(previousAnalysis, questions);
+  const nextDraft = createBrief(nextAnalysis, questions);
+
+  return {
+    overview:
+      currentBrief.overview === previousDraft.overview
+        ? nextDraft.overview
+        : currentBrief.overview,
+    confirmed:
+      currentBrief.confirmed === previousDraft.confirmed
+        ? nextDraft.confirmed
+        : currentBrief.confirmed,
+    unclear:
+      currentBrief.unclear === previousDraft.unclear
+        ? nextDraft.unclear
+        : currentBrief.unclear,
+    missing:
+      currentBrief.missing === previousDraft.missing
+        ? nextDraft.missing
+        : currentBrief.missing,
+    responsibilities:
+      currentBrief.responsibilities === previousDraft.responsibilities
+        ? nextDraft.responsibilities
+        : currentBrief.responsibilities,
+    questions:
+      currentBrief.questions === previousDraft.questions
+        ? nextDraft.questions
+        : currentBrief.questions,
+    definitionOfDone:
+      currentBrief.definitionOfDone === previousDraft.definitionOfDone
+        ? nextDraft.definitionOfDone
+        : currentBrief.definitionOfDone,
+  };
+}
+
 export function countSettledCategories(analysis: AnalysisResult): number {
   return categories.filter((category) => {
     const requirements = analysis.requirements.filter(

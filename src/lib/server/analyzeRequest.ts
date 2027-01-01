@@ -311,6 +311,27 @@ function classifyDeadline(text: string): Requirement {
 }
 
 function classifyBudget(text: string): Requirement {
+  const range = firstMatch(text, [
+    /\b(?:(?:between|from)\s+)?(?:[$€£₹]\s*)?\d[\d,]*(?:\.\d{1,2})?\s?[kKmM]?\s*(?:to|through|and|[-–—])\s*(?:[$€£₹]\s*)?\d[\d,]*(?:\.\d{1,2})?\s?[kKmM]?\b/i,
+  ]);
+  if (range) {
+    const sentence = snippet(text, range);
+    const hasBudgetContext = /\b(?:budget|price|cost|spend)\b/i.test(
+      text.slice(sentence.start, sentence.end),
+    );
+    const hasCurrency = /[$€£₹]|\b(?:USD|EUR|GBP|INR|dollars?|rupees?)\b/i.test(range.text);
+    if (hasBudgetContext || hasCurrency) {
+      return createRequirement(
+        "budget",
+        "confirmed",
+        range.text.trim(),
+        "A budget range is stated.",
+        text,
+        range,
+      );
+    }
+  }
+
   const amount = firstMatch(text, [
     /[$€£₹]\s?\d[\d,]*(?:\.\d{1,2})?(?:\s?[kKmM])?/i,
     /\b\d[\d,]*(?:\.\d{1,2})?\s?(?:USD|EUR|GBP|INR|dollars?|rupees?)\b/i,

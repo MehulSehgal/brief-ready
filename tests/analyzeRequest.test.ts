@@ -95,6 +95,20 @@ test("keeps approximate budget and generic content mentions unclear", () => {
   assert.equal(requirements.budget.status, "unclear");
 });
 
+test("keeps both ends of explicit budget ranges", () => {
+  for (const request of [
+    "Budget is $5,000-$10,000.",
+    "The budget is between $5k and $10k.",
+  ]) {
+    const budget = analyzeRequest(request).requirements.find((item) => item.category === "budget");
+
+    assert.equal(budget?.status, "confirmed", request);
+    assert.match(budget?.item ?? "", /5/);
+    assert.match(budget?.item ?? "", /10/);
+    assert.ok(budget?.evidence.includes("$10"));
+  }
+});
+
 test("treats relative timing as unclear until a calendar date is agreed", () => {
   for (const phrase of ["as soon as possible", "next month", "within a week", "urgent"]) {
     const deadline = analyzeRequest(`Please deliver the website ${phrase}.`)

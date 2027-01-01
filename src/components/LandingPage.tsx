@@ -110,7 +110,7 @@ export default function LandingPage({ onStart }: LandingPageProps) {
           <div className="steps-list">
             {[
               ["01", "Paste", "Keep the original request in the client's words."],
-              ["02", "Analyse", "One AI request extracts a concise first draft."],
+              ["02", "Analyse", "A private, rule-based check extracts a concise first draft."],
               ["03", "Review", "Every confirmed point needs a matching quote."],
               ["04", "Ask", "Sort the important questions before work begins."],
               ["05", "Create your brief", "Edit, copy, or print a brief you can stand behind."],
@@ -130,7 +130,7 @@ export default function LandingPage({ onStart }: LandingPageProps) {
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-8 sm:flex-row sm:items-center sm:px-8">
           <ShieldCheck size={21} className="shrink-0 text-green-700" />
           <p className="m-0 text-xs leading-6 text-slate-600">
-            <strong className="text-ink">A note on privacy:</strong> Your message is sent to Google Gemini for analysis. BriefReady does not save it. Remove confidential details before pasting.
+            <strong className="text-ink">A note on privacy:</strong> BriefReady analyzes your message with built-in rules. It is not sent to an AI or search provider and is not stored by the app.
           </p>
         </div>
       </section>

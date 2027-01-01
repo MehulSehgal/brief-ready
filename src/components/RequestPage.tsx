@@ -69,7 +69,7 @@ export default function RequestPage({
           <div className="mt-6 flex flex-col gap-4 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-2 text-xs leading-5 text-slate-500">
               <ShieldCheck size={16} className="mt-0.5 shrink-0 text-green-700" />
-              <p className="m-0 max-w-md">Your text is sent to Google Gemini for one analysis. BriefReady doesn’t store it. Please remove confidential details first.</p>
+              <p className="m-0 max-w-md">Your text is analyzed with built-in rules. It isn’t sent to an AI provider or stored by the app.</p>
             </div>
             <button className="primary-button justify-center" onClick={onAnalyze} disabled={isLoading || !requestText.trim()}>
               {isLoading ? <><LoaderCircle size={16} className="animate-spin" /> Analysing…</> : <>Analyse request <ArrowRight size={16} /></>}

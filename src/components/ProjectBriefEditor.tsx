@@ -41,7 +41,7 @@ export default function ProjectBriefEditor({ brief, isEditing, onChange }: Proje
           </label>
         ))}
       </div>
-      <p className="brief-disclaimer">This is an AI-assisted draft, not a client-approved scope. Review before sharing.</p>
+      <p className="brief-disclaimer">This is an automated draft, not a client-approved scope. Review before sharing.</p>
     </div>
   );
 }

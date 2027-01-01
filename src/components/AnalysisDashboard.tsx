@@ -219,7 +219,7 @@ export default function AnalysisDashboard({
 
         <div className="mt-7 flex items-start gap-2 rounded-xl bg-sand/70 p-4 text-xs leading-5 text-slate-600 no-print">
           <Sparkles size={15} className="mt-0.5 shrink-0 text-coral" />
-          <p className="m-0"><strong className="text-ink">Human review matters.</strong> The AI draft can miss context. Confirm the scope with your client before you start work or quote a price.</p>
+          <p className="m-0"><strong className="text-ink">Human review matters.</strong> Rules can miss context or unusual phrasing. Confirm the scope with your client before you start work or quote a price.</p>
         </div>
       </div>
     </main>

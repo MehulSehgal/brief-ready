@@ -41,6 +41,15 @@ test("recognizes explicit pages, dates, budgets, assignments, and completion cri
   assert.equal(requirements.definition_of_done.status, "confirmed");
 });
 
+test("recognizes common commerce and account features", () => {
+  const features = analyzeRequest(
+    "Include a shopping cart, product reviews, and social login.",
+  ).requirements.find((item) => item.category === "features");
+
+  assert.equal(features?.status, "confirmed");
+  assert.equal(features?.item, "shopping cart, product reviews, social login");
+});
+
 test("does not infer pages from feature names and preserves excluded feature statements", () => {
   const pages = analyzeRequest("We need a contact form and a gallery.");
   const pageListWithFeature = analyzeRequest("Pages include a contact form and a gallery.");

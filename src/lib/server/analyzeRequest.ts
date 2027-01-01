@@ -20,8 +20,10 @@ const vagueStyle = [
 ];
 const vagueTiming = ["quickly", "soon", "asap", "at the earliest", "when possible"];
 const featureTerms = [
-  "contact form", "gallery", "booking", "checkout", "search", "blog",
-  "newsletter", "login", "sign-up", "dashboard", "map", "calendar", "payment",
+  "contact form", "gallery", "booking", "checkout", "shopping cart", "cart",
+  "product reviews", "reviews", "search", "blog", "newsletter", "social login",
+  "login", "sign-up", "dashboard", "map", "calendar", "payment", "file upload",
+  "live chat", "notifications", "subscription", "filters",
 ];
 const contentTerms = ["photos", "images", "copy", "text", "logo", "product descriptions"];
 const pageTerms = [

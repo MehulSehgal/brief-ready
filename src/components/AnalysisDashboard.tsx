@@ -173,7 +173,7 @@ export default function AnalysisDashboard({
             <div className="readiness-meter" role="progressbar" aria-label="Categories settled" aria-valuemin={0} aria-valuemax={8} aria-valuenow={settled}>
               <span style={{ width: `${(settled / 8) * 100}%` }} />
             </div>
-            <p className="mt-2 text-[11px] leading-4 text-slate-500">Information completeness—not a guarantee that the project is ready.</p>
+            <p className="mt-2 text-xs leading-4 text-slate-600">Information completeness—not a guarantee that the project is ready.</p>
           </div>
         </div>
 
@@ -212,7 +212,7 @@ export default function AnalysisDashboard({
             <section className="source-panel">
               <div className="panel-title">
                 <div><span className="section-label text-coral">THE SOURCE</span><h2>Original request</h2></div>
-                <span className="text-[11px] text-slate-400">Exact wording</span>
+                <span className="text-xs text-slate-600">Exact wording</span>
               </div>
               <div className="source-legend">
                 <span><i className="legend-swatch confirmed" /> Confirmed</span>

@@ -162,7 +162,10 @@ function classifyFeatures(text: string): Requirement {
   );
   const values = sentenceMatches.map((match) => {
     const prefix = text.slice(firstSentence.start, match.start);
-    const excluded = /(?:\bno(?:\s+\w+){0,2}\s+|\b(?:don't|do not|won't|will not)\s+(?:need|include|want)\s+(?:a\s+|an\s+|the\s+)?|\bwithout\s+(?:a\s+|an\s+|the\s+)?)$/i.test(prefix);
+    const suffix = text.slice(match.end, firstSentence.end);
+    const excluded =
+      /(?:\bno(?:\s+\w+){0,2}\s+|\b(?:don't|do not|won't|will not)\s+(?:need|include|want)\s+(?:a\s+|an\s+|the\s+)?|\bwithout\s+(?:a\s+|an\s+|the\s+)?|\b(?:exclude|excluding|omit|omitting)\s+(?:a\s+|an\s+|the\s+)?|\bnot\s+(?:include|want)\s+(?:a\s+|an\s+|the\s+)?)$/i.test(prefix) ||
+      /^\s*(?:(?:is|are)\s+)?(?:not needed|not required|excluded|out of scope)\b/i.test(suffix);
     return excluded ? `${match.text} (not needed)` : match.text;
   });
   return createRequirement(
@@ -172,7 +175,7 @@ function classifyFeatures(text: string): Requirement {
       (value, index) =>
         values.findIndex((item) => item.toLowerCase() === value.toLowerCase()) === index,
     ).join(", "),
-    "These features are explicitly mentioned in the request.",
+    "Explicit inclusions and exclusions are preserved from the request.",
     text,
     matches[0],
   );

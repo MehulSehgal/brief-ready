@@ -54,6 +54,8 @@ test("does not infer pages from feature names and preserves excluded feature sta
   const pages = analyzeRequest("We need a contact form and a gallery.");
   const pageListWithFeature = analyzeRequest("Pages include a contact form and a gallery.");
   const excluded = analyzeRequest("We do not need a gallery.");
+  const suffixExcluded = analyzeRequest("The gallery is not required.");
+  const omitted = analyzeRequest("Omit the gallery from the first version.");
 
   assert.equal(pages.requirements.find((item) => item.category === "pages")?.status, "missing");
   assert.equal(
@@ -62,6 +64,14 @@ test("does not infer pages from feature names and preserves excluded feature sta
   );
   assert.equal(
     excluded.requirements.find((item) => item.category === "features")?.item,
+    "gallery (not needed)",
+  );
+  assert.equal(
+    suffixExcluded.requirements.find((item) => item.category === "features")?.item,
+    "gallery (not needed)",
+  );
+  assert.equal(
+    omitted.requirements.find((item) => item.category === "features")?.item,
     "gallery (not needed)",
   );
 });

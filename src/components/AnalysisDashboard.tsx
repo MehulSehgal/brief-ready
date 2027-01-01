@@ -22,7 +22,9 @@ import {
   type ProjectBrief,
   type Requirement,
   type RequirementFilter,
+  type RequirementStatus,
 } from "../types.ts";
+import { changeRequirementStatus } from "../lib/requirements.ts";
 import ProjectBriefEditor from "./ProjectBriefEditor.tsx";
 import QuestionsPanel from "./QuestionsPanel.tsx";
 
@@ -82,6 +84,12 @@ export default function AnalysisDashboard({
           : requirement,
       ),
     };
+    onAnalysisChange(nextAnalysis);
+    onBriefChange(syncBriefWithAnalysis(brief, analysis, nextAnalysis, questions));
+  }
+
+  function setRequirementStatus(id: string, status: RequirementStatus) {
+    const nextAnalysis = changeRequirementStatus(analysis, id, status);
     onAnalysisChange(nextAnalysis);
     onBriefChange(syncBriefWithAnalysis(brief, analysis, nextAnalysis, questions));
   }
@@ -162,6 +170,7 @@ export default function AnalysisDashboard({
                   requirement={requirement}
                   active={requirement.id === activeRequirementId}
                   onEdit={(item) => editRequirement(requirement.id, item)}
+                  onStatusChange={(status) => setRequirementStatus(requirement.id, status)}
                   onShowEvidence={() => {
                     setActiveRequirementId(requirement.id);
                     document.getElementById("source-request")?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -281,11 +290,13 @@ function RequirementCard({
   requirement,
   active,
   onEdit,
+  onStatusChange,
   onShowEvidence,
 }: {
   requirement: Requirement;
   active: boolean;
   onEdit: (item: string) => void;
+  onStatusChange: (status: RequirementStatus) => void;
   onShowEvidence: () => void;
 }) {
   const [isEditing, setIsEditing] = useState(false);
@@ -293,7 +304,23 @@ function RequirementCard({
     <article className={`requirement-card ${active ? "selected" : ""}`}>
       <div className="flex items-center justify-between gap-3">
         <span className="section-label">{categoryLabel(requirement.category)}</span>
-        <span className={`status-badge ${requirement.status}`}>{requirement.status}</span>
+        <label className="status-control no-print">
+          <span className="sr-only">Status for {categoryLabel(requirement.category)}</span>
+          <select
+            className={`status-badge ${requirement.status}`}
+            value={requirement.status}
+            onChange={(event) => {
+              const status = event.target.value;
+              if (status === "confirmed" || status === "unclear" || status === "missing") {
+                onStatusChange(status);
+              }
+            }}
+          >
+            <option value="confirmed" disabled={requirement.item === "Not specified"}>Confirmed</option>
+            <option value="unclear">Unclear</option>
+            <option value="missing">Missing</option>
+          </select>
+        </label>
       </div>
       {isEditing ? (
         <label className="mt-2 block">

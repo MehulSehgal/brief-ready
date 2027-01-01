@@ -106,6 +106,56 @@ test("does not infer pages from feature names and preserves excluded feature sta
     omitted.requirements.find((item) => item.category === "features")?.item,
     "gallery (not needed)",
   );
+  assert.equal(
+    analyzeRequest("No gallery for now.")
+      .requirements.find((item) => item.category === "features")?.item,
+    "gallery (not needed)",
+  );
+});
+
+test("treats likely typos as unclear and quotes the original spelling", () => {
+  const requirements = Object.fromEntries(
+    analyzeRequest("Use a modren visual style. Include a gallary. The budjet is $5,000.")
+      .requirements.map((requirement) => [requirement.category, requirement]),
+  );
+
+  for (const category of ["design", "features", "budget"]) {
+    assert.equal(requirements[category].status, "unclear");
+  }
+  assert.match(requirements.design.evidence, /modren/);
+  assert.match(requirements.features.evidence, /gallary/);
+  assert.match(requirements.budget.evidence, /budjet/);
+});
+
+test("finds details near the end of a long request without treating context as content", () => {
+  const request = `${"Additional context. ".repeat(450)}Include a gallery.`;
+  const requirements = Object.fromEntries(
+    analyzeRequest(request).requirements.map((requirement) => [requirement.category, requirement]),
+  );
+
+  assert.equal(requirements.features.status, "confirmed");
+  assert.ok(
+    typeof requirements.features.evidenceStart === "number" &&
+      requirements.features.evidenceStart > 8_000,
+  );
+  assert.equal(requirements.content.status, "missing");
+});
+
+test("marks conflicting feature instructions and multiple deadlines unclear", () => {
+  const conflict = analyzeRequest("Include a gallery. No gallery for now.")
+    .requirements.find((item) => item.category === "features");
+  const deadlines = analyzeRequest(
+    "Deadline is June 1, 2027. Actually, deliver by July 1, 2027.",
+  ).requirements.find((item) => item.category === "deadline");
+  const repeatedDeadline = analyzeRequest(
+    "Deadline: June 1, 2027. Deliver by June 1, 2027.",
+  ).requirements.find((item) => item.category === "deadline");
+
+  assert.equal(conflict?.status, "unclear");
+  assert.match(conflict?.item ?? "", /Conflicting mentions/);
+  assert.equal(deadlines?.status, "unclear");
+  assert.match(deadlines?.explanation ?? "", /multiple deadline statements/);
+  assert.equal(repeatedDeadline?.status, "confirmed");
 });
 
 test("keeps approximate budget and generic content mentions unclear", () => {
@@ -172,4 +222,9 @@ test("does not confirm impossible calendar dates", () => {
 test("rejects empty and oversized requests", () => {
   assert.throws(() => analyzeRequest("   "), /Paste a client request/);
   assert.throws(() => analyzeRequest("a".repeat(MAX_REQUEST_LENGTH + 1)), /characters/);
+  assert.equal(
+    analyzeRequest("The headline is ready.")
+      .requirements.find((item) => item.category === "deadline")?.status,
+    "missing",
+  );
 });

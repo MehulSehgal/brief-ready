@@ -12,6 +12,8 @@ interface TextMatch {
   text: string;
   start: number;
   end: number;
+  typo?: string;
+  normalizedTerm?: string;
 }
 
 const vagueStyle = [
@@ -38,6 +40,8 @@ const contentTerms = [
 const pageTerms = [
   "home", "landing", "about", "contact", "services", "pricing", "faq", "portfolio", "shop",
 ];
+// Avoid treating valid common words as misspellings of a nearby rule term.
+const commonNearMatches = new Set(["context", "headline"]);
 const priorityByCategory = {
   pages: "high",
   features: "high",
@@ -61,9 +65,85 @@ function findMatches(text: string, pattern: RegExp, offset = 0): TextMatch[] {
   });
 }
 
+function isSingleTypo(actual: string, expected: string): boolean {
+  const left = actual.toLowerCase();
+  const right = expected.toLowerCase();
+  if (
+    left === right ||
+    Math.abs(left.length - right.length) > 1 ||
+    Math.min(left.length, right.length) < 5 ||
+    left === `${right}s` ||
+    right === `${left}s`
+  ) {
+    return false;
+  }
+
+  let leftIndex = 0;
+  let rightIndex = 0;
+  let edits = 0;
+  while (leftIndex < left.length && rightIndex < right.length) {
+    if (left[leftIndex] === right[rightIndex]) {
+      leftIndex += 1;
+      rightIndex += 1;
+      continue;
+    }
+    edits += 1;
+    if (edits > 1) return false;
+    if (
+      leftIndex + 1 < left.length &&
+      rightIndex + 1 < right.length &&
+      left[leftIndex] === right[rightIndex + 1] &&
+      left[leftIndex + 1] === right[rightIndex]
+    ) {
+      leftIndex += 2;
+      rightIndex += 2;
+    } else if (left.length === right.length) {
+      leftIndex += 1;
+      rightIndex += 1;
+    } else if (left.length > right.length) {
+      leftIndex += 1;
+    } else {
+      rightIndex += 1;
+    }
+  }
+  if (leftIndex < left.length || rightIndex < right.length) edits += 1;
+  return edits === 1;
+}
+
 function matchTerms(text: string, terms: string[], offset = 0): TextMatch[] {
   const pattern = new RegExp(`\\b(?:${terms.map(escapeRegExp).join("|")})\\b`, "gi");
-  return findMatches(text, pattern, offset);
+  const exactMatches = findMatches(text, pattern, offset).map((match) => ({
+    ...match,
+    normalizedTerm:
+      terms.find((term) => term.toLowerCase() === match.text.toLowerCase())?.toLowerCase() ??
+      match.text.toLowerCase(),
+  }));
+  const typoTerms = [
+    ...new Set(
+      terms
+        .flatMap((term) => term.split(/\s+/))
+        .filter((term) => /^[a-z]+$/i.test(term) && term.length >= 6),
+    ),
+  ];
+  const typoMatches: TextMatch[] = [];
+
+  for (const word of text.matchAll(/\b[a-z]+\b/gi)) {
+    const start = offset + (word.index ?? 0);
+    const end = start + word[0].length;
+    if (commonNearMatches.has(word[0].toLowerCase())) continue;
+    if (exactMatches.some((match) => start >= match.start && end <= match.end)) continue;
+    const typo = typoTerms.find((term) => isSingleTypo(word[0], term));
+    if (typo) {
+      typoMatches.push({
+        text: word[0],
+        start,
+        end,
+        typo: typo.toLowerCase(),
+        normalizedTerm: typo.toLowerCase(),
+      });
+    }
+  }
+  return [...exactMatches, ...typoMatches].sort((left, right) => left.start - right.start);
 }
 
 function firstMatch(text: string, patterns: RegExp[]): TextMatch | null {
@@ -124,6 +204,12 @@ function createRequirement(
   };
 }
 
+function sameSentence(text: string, left: TextMatch, right: TextMatch): boolean {
+  const leftSentence = snippet(text, left);
+  const rightSentence = snippet(text, right);
+  return leftSentence.start === rightSentence.start && leftSentence.end === rightSentence.end;
+}
+
 function classifyPages(text: string): Requirement {
   const namedPages = matchTerms(text, pageTerms).filter((match) =>
     /^\s+pages?\b/i.test(text.slice(match.end)),
@@ -144,6 +230,17 @@ function classifyPages(text: string): Requirement {
   }
   namedPages.sort((left, right) => left.start - right.start);
   if (namedPages.length) {
+    const possibleTypo = namedPages.find((match) => match.typo);
+    if (possibleTypo) {
+      return createRequirement(
+        "pages",
+        "unclear",
+        `To be confirmed: possible page name "${possibleTypo.text}"`,
+        "A page name may be misspelled; confirm it before treating it as scope.",
+        text,
+        possibleTypo,
+      );
+    }
     const evidence = snippet(text, namedPages[0]);
     const names = uniqueTerms(
       namedPages.filter((match) => match.start >= evidence.start && match.end <= evidence.end),
@@ -160,23 +257,63 @@ function classifyPages(text: string): Requirement {
   return createRequirement("pages", "missing", "Not specified", "No pages were named.", text);
 }
 
+function featureIsExcluded(text: string, match: TextMatch): boolean {
+  const sentence = snippet(text, match);
+  const prefix = text.slice(sentence.start, match.start);
+  const suffix = text.slice(match.end, sentence.end);
+  return /(?:\bno(?:\s+\w+){0,2}\s+|\b(?:don't|do not|won't|will not)\s+(?:need|include|want)\s+(?:a\s+|an\s+|the\s+)?|\bwithout\s+(?:a\s+|an\s+|the\s+)?|\b(?:exclude|excluding|omit|omitting)\s+(?:a\s+|an\s+|the\s+)?|\bnot\s+(?:include|want)\s+(?:a\s+|an\s+|the\s+)?)$/i.test(prefix) ||
+    /^\s*(?:(?:is|are)\s+)?(?:not needed|not required|excluded|out of scope)\b/i.test(suffix);
+}
+
 function classifyFeatures(text: string): Requirement {
   const matches = matchTerms(text, featureTerms);
   if (!matches.length) {
     return createRequirement("features", "missing", "Not specified", "No specific features were named.", text);
   }
+  const mentions = matches.map((match) => ({
+    match,
+    excluded: featureIsExcluded(text, match),
+  }));
+  const conflictingTerm = [...new Set(matches.map((match) => match.normalizedTerm ?? match.text.toLowerCase()))]
+    .find((term) => {
+      const sameFeature = mentions.filter(
+        ({ match }) => (match.normalizedTerm ?? match.text.toLowerCase()) === term,
+      );
+      return sameFeature.some(({ excluded }) => excluded) &&
+        sameFeature.some(({ excluded }) => !excluded);
+    });
+  if (conflictingTerm) {
+    const conflictingMentions = mentions
+      .filter(({ match }) => (match.normalizedTerm ?? match.text.toLowerCase()) === conflictingTerm)
+      .map(({ match }) => match);
+    return createRequirement(
+      "features",
+      "unclear",
+      `Conflicting mentions: ${uniqueTerms(conflictingMentions).join(" / ")}`,
+      "The request both includes and excludes this feature; confirm which instruction is current.",
+      text,
+      conflictingMentions[0],
+    );
+  }
+  const typo = matches.find((match) => match.typo);
+  if (typo) {
+    return createRequirement(
+      "features",
+      "unclear",
+      `To be confirmed: possible feature "${typo.text}"`,
+      `This word may be a misspelling of "${typo.typo}"; confirm before treating it as a requirement.`,
+      text,
+      typo,
+    );
+  }
+
   const firstSentence = snippet(text, matches[0]);
   const sentenceMatches = matches.filter(
     (match) => match.start >= firstSentence.start && match.end <= firstSentence.end,
   );
-  const values = sentenceMatches.map((match) => {
-    const prefix = text.slice(firstSentence.start, match.start);
-    const suffix = text.slice(match.end, firstSentence.end);
-    const excluded =
-      /(?:\bno(?:\s+\w+){0,2}\s+|\b(?:don't|do not|won't|will not)\s+(?:need|include|want)\s+(?:a\s+|an\s+|the\s+)?|\bwithout\s+(?:a\s+|an\s+|the\s+)?|\b(?:exclude|excluding|omit|omitting)\s+(?:a\s+|an\s+|the\s+)?|\bnot\s+(?:include|want)\s+(?:a\s+|an\s+|the\s+)?)$/i.test(prefix) ||
-      /^\s*(?:(?:is|are)\s+)?(?:not needed|not required|excluded|out of scope)\b/i.test(suffix);
-    return excluded ? `${match.text} (not needed)` : match.text;
-  });
+  const values = sentenceMatches.map((match) =>
+    featureIsExcluded(text, match) ? `${match.text} (not needed)` : match.text,
+  );
   return createRequirement(
     "features",
     "confirmed",
@@ -193,6 +330,17 @@ function classifyFeatures(text: string): Requirement {
 function classifyContent(text: string): Requirement {
   const matches = matchTerms(text, contentTerms);
   if (matches.length) {
+    const typo = matches.find((match) => match.typo);
+    if (typo) {
+      return createRequirement(
+        "content",
+        "unclear",
+        `To be confirmed: possible asset "${typo.text}"`,
+        `This word may be a misspelling of "${typo.typo}"; confirm which asset is needed.`,
+        text,
+        typo,
+      );
+    }
     const quote = snippet(text, matches[0]);
     const inSentence = matches.filter((match) => match.start >= quote.start && match.end <= quote.end);
     return createRequirement(
@@ -204,7 +352,18 @@ function classifyContent(text: string): Requirement {
       matches[0],
     );
   }
-  const generic = firstMatch(text, [/\bcontent\b/i, /\bassets\b/i]);
+  const genericTypo = matchTerms(text, ["content"]).find((match) => match.typo);
+  if (genericTypo) {
+    return createRequirement(
+      "content",
+      "unclear",
+      `To be confirmed: "${genericTypo.text}"`,
+      `This word may be a misspelling of "${genericTypo.typo}"; clarify what content is needed.`,
+      text,
+      genericTypo,
+    );
+  }
+  const generic = firstMatch(text, [/\bcontent\b/i, /\bassets?\b/i]);
   if (generic) {
     return createRequirement(
       "content",
@@ -225,7 +384,9 @@ function classifyDesign(text: string): Requirement {
       "design",
       "unclear",
       `To be confirmed: ${uniqueTerms(vague).join(", ")}`,
-      "These style words can mean different things to different people.",
+      vague.some((match) => match.typo)
+        ? "A style word may be misspelled; confirm what the client means."
+        : "These style words can mean different things to different people.",
       text,
       vague[0],
     );
@@ -290,10 +451,52 @@ function classifyDeadline(text: string): Requirement {
       vague[0],
     );
   }
-  const precise = firstMatch(text, [
+  const misspelledLabel = matchTerms(text, ["deadline"]).find((match) => match.typo);
+  if (misspelledLabel) {
+    return createRequirement(
+      "deadline",
+      "unclear",
+      `To be confirmed: possible deadline mention "${misspelledLabel.text}"`,
+      `This word may be a misspelling of "${misspelledLabel.typo}"; confirm the intended date.`,
+      text,
+      misspelledLabel,
+    );
+  }
+  const deadlinePatterns = [
     /\b(?:by|before|due(?:\s+on)?|deadline(?:\s+is)?|deliver(?:y)?\s+on)\s+(?:(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b|\d{4}-\d{1,2}-\d{1,2}\b|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b|(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2}(?:,?\s+\d{4})?\b|\d+\s+(?:days?|weeks?)\b)/i,
-    /\b(?:deadline|due date|delivery date)\s*[:=]\s*[^,.!?\n]+/i,
-  ]);
+    /\b(?:deadline|due date|delivery date)\s*[:=]\s*[^.!?\n]+/i,
+  ];
+  const firstPatternMatches = findMatches(text, deadlinePatterns[0]);
+  const deadlineMatches = [
+    ...firstPatternMatches,
+    ...findMatches(text, deadlinePatterns[1]).filter(
+      (match) =>
+        !firstPatternMatches.some(
+          (first) => match.start < first.end && first.start < match.end,
+        ),
+    ),
+  ].sort((left, right) => left.start - right.start);
+  const precise = deadlineMatches[0] ?? null;
+  const deadlineValues = new Set(
+    deadlineMatches.map((match) =>
+      match.text
+        .match(
+          /\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|January|February|March|April|May|June|July|August|September|October|November|December)\b(?:\s+\d{1,2})?(?:,?\s+\d{4})?|\b\d+\s+(?:days?|weeks?)\b/i,
+        )?.[0]
+        .toLowerCase()
+        .replace(/\s+/g, " ") ?? match.text.toLowerCase().trim(),
+    ),
+  );
+  if (deadlineValues.size > 1) {
+    return createRequirement(
+      "deadline",
+      "unclear",
+      "To be confirmed: more than one deadline is stated",
+      "The request includes multiple deadline statements; confirm which one is current.",
+      text,
+      precise ?? undefined,
+    );
+  }
   if (precise) {
     if (!hasValidCalendarDate(precise.text)) {
       return createRequirement(
@@ -320,6 +523,7 @@ function budgetIsApproximate(text: string, amount: TextMatch): boolean {
 }
 
 function classifyBudget(text: string): Requirement {
+  const budgetTypo = matchTerms(text, ["budget"]).find((match) => match.typo);
   const range = firstMatch(text, [
     /\b(?:(?:between|from)\s+)?(?:[$€£₹]\s*)?\d[\d,]*(?:\.\d{1,2})?\s?[kKmM]?\s*(?:to|through|and|[-–—])\s*(?:[$€£₹]\s*)?\d[\d,]*(?:\.\d{1,2})?\s?[kKmM]?\b/i,
   ]);
@@ -330,12 +534,15 @@ function classifyBudget(text: string): Requirement {
     );
     const hasCurrency = /[$€£₹]|\b(?:USD|EUR|GBP|INR|dollars?|rupees?)\b/i.test(range.text);
     if (hasBudgetContext || hasCurrency) {
+      const typoInSentence = budgetTypo && sameSentence(text, budgetTypo, range);
       const approximate = budgetIsApproximate(text, range);
       return createRequirement(
         "budget",
-        approximate ? "unclear" : "confirmed",
-        `${approximate ? "To be confirmed: " : ""}${range.text.trim()}`,
-        approximate
+        approximate || typoInSentence ? "unclear" : "confirmed",
+        `${approximate || typoInSentence ? "To be confirmed: " : ""}${range.text.trim()}`,
+        typoInSentence
+          ? `The budget label may be misspelled as "${budgetTypo.text}"; verify the range.`
+          : approximate
           ? "This is an approximate or bounded range; confirm the agreed budget."
           : "A budget range is stated.",
         text,
@@ -349,14 +556,29 @@ function classifyBudget(text: string): Requirement {
     /\b\d[\d,]*(?:\.\d{1,2})?\s?(?:USD|EUR|GBP|INR|dollars?|rupees?)\b/i,
   ]);
   if (amount) {
+    const typoInSentence = budgetTypo && sameSentence(text, budgetTypo, amount);
     const approximate = budgetIsApproximate(text, amount);
     return createRequirement(
       "budget",
-      approximate ? "unclear" : "confirmed",
-      `${approximate ? "To be confirmed: " : ""}${amount.text}`,
-      approximate ? "The budget is approximate; confirm the exact range." : "A budget amount is stated.",
+      approximate || typoInSentence ? "unclear" : "confirmed",
+      `${approximate || typoInSentence ? "To be confirmed: " : ""}${amount.text}`,
+      typoInSentence
+        ? `The budget label may be misspelled as "${budgetTypo.text}"; verify the amount.`
+        : approximate
+          ? "The budget is approximate; confirm the exact range."
+          : "A budget amount is stated.",
       text,
       amount,
+    );
+  }
+  if (budgetTypo) {
+    return createRequirement(
+      "budget",
+      "unclear",
+      `To be confirmed: possible budget mention "${budgetTypo.text}"`,
+      `This word may be a misspelling of "${budgetTypo.typo}"; clarify the budget amount.`,
+      text,
+      budgetTypo,
     );
   }
   const mention = firstMatch(text, [/\bbudget\b/i]);
@@ -383,6 +605,18 @@ function classifyResponsibilities(text: string): Requirement {
   if (mention) {
     return createRequirement("responsibilities", "unclear", "To be confirmed: who supplies what", "Responsibilities are mentioned but not assigned clearly.", text, mention);
   }
+  const possibleTypo = matchTerms(text, ["responsibilities", "responsibility", "provide", "supply", "approve"])
+    .find((match) => match.typo);
+  if (possibleTypo) {
+    return createRequirement(
+      "responsibilities",
+      "unclear",
+      `To be confirmed: possible responsibility "${possibleTypo.text}"`,
+      `This word may be a misspelling of "${possibleTypo.typo}"; confirm who is responsible.`,
+      text,
+      possibleTypo,
+    );
+  }
   return createRequirement("responsibilities", "missing", "Not specified", "No responsibilities were assigned.", text);
 }
 
@@ -396,6 +630,18 @@ function classifyDefinitionOfDone(text: string): Requirement {
   ]);
   if (criterion) {
     return createRequirement("definition_of_done", "confirmed", criterion.text.trim(), "A completion or acceptance condition is stated.", text, criterion);
+  }
+  const possibleTypo = matchTerms(text, ["acceptance", "success", "completion", "criteria", "approved", "accepted"])
+    .find((match) => match.typo);
+  if (possibleTypo) {
+    return createRequirement(
+      "definition_of_done",
+      "unclear",
+      `To be confirmed: possible completion criterion "${possibleTypo.text}"`,
+      `This word may be a misspelling of "${possibleTypo.typo}"; clarify how completion will be judged.`,
+      text,
+      possibleTypo,
+    );
   }
   return createRequirement("definition_of_done", "missing", "Not specified", "No completion criteria were described.", text);
 }

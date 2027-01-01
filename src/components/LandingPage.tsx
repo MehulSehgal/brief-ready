@@ -130,7 +130,7 @@ export default function LandingPage({ onStart }: LandingPageProps) {
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-8 sm:flex-row sm:items-center sm:px-8">
           <ShieldCheck size={21} className="shrink-0 text-green-700" />
           <p className="m-0 text-xs leading-6 text-slate-600">
-            <strong className="text-ink">A note on privacy:</strong> BriefReady analyzes your message with built-in rules. It is not sent to an AI or search provider and is not stored by the app.
+            <strong className="text-ink">A note on privacy:</strong> Your messages are analyzed in this browser with built-in rules. They are not sent to a server or AI/search provider. BriefReady saves a brief here only when you click Save.
           </p>
         </div>
       </section>

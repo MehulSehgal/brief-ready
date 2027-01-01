@@ -17,7 +17,9 @@ export default function QuestionsPanel({
   onCopyAsMessage,
 }: QuestionsPanelProps) {
   function updateQuestion(id: string, changes: Partial<FollowUpQuestion>) {
-    onChange(questions.map((question) => question.id === id ? { ...question, ...changes } : question));
+    onChange(questions.map((question) =>
+      question.id === id ? { ...question, ...changes, editedByUser: true } : question,
+    ));
   }
 
   return (

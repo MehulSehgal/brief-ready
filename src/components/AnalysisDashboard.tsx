@@ -9,9 +9,9 @@ import {
   Plus,
   Printer,
   Sparkles,
+  Trash2,
 } from "lucide-react";
 import {
-  countSettledCategories,
   formatClientBrief,
   formatBrief,
   summarizeProject,
@@ -19,8 +19,8 @@ import {
 } from "../lib/brief.ts";
 import { formatQuestionsAsMessage } from "../lib/questions.ts";
 import {
-  categories,
   categoryLabel,
+  type AnalysisChange,
   type AnalysisResult,
   type FollowUpQuestion,
   type ProjectBrief,
@@ -29,17 +29,28 @@ import {
   type RequirementStatus,
 } from "../types.ts";
 import { changeRequirementStatus } from "../lib/requirements.ts";
+import { getProjectReadiness } from "../lib/readiness.ts";
+import {
+  deleteBriefFromHistory,
+  listSavedBriefs,
+  saveBriefToHistory,
+  type SavedBrief,
+} from "../lib/history.ts";
 import ProjectBriefEditor from "./ProjectBriefEditor.tsx";
 import QuestionsPanel from "./QuestionsPanel.tsx";
 
 interface AnalysisDashboardProps {
   originalRequest: string;
+  clientMessages: string[];
   analysis: AnalysisResult;
   onAnalysisChange: (analysis: AnalysisResult) => void;
+  changes: AnalysisChange[];
+  onClientReply: (reply: string) => void;
   questions: FollowUpQuestion[];
   onQuestionsChange: (questions: FollowUpQuestion[]) => void;
   brief: ProjectBrief;
   onBriefChange: (brief: ProjectBrief) => void;
+  onOpenSavedBrief: (brief: SavedBrief) => void;
   onNewAnalysis: () => void;
 }
 
@@ -60,12 +71,16 @@ const resultsTabs: { id: ResultsTab; label: string }[] = [
 
 export default function AnalysisDashboard({
   originalRequest,
+  clientMessages,
   analysis,
   onAnalysisChange,
+  changes,
+  onClientReply,
   questions,
   onQuestionsChange,
   brief,
   onBriefChange,
+  onOpenSavedBrief,
   onNewAnalysis,
 }: AnalysisDashboardProps) {
   const [filter, setFilter] = useState<RequirementFilter>("all");
@@ -73,7 +88,12 @@ export default function AnalysisDashboard({
   const [activeRequirementId, setActiveRequirementId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [isEditingBrief, setIsEditingBrief] = useState(false);
-  const settled = countSettledCategories(analysis);
+  const [replyText, setReplyText] = useState("");
+  const [replyError, setReplyError] = useState<string | null>(null);
+  const [savedBriefs, setSavedBriefs] = useState<SavedBrief[]>([]);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const readiness = getProjectReadiness(analysis);
 
   const visibleRequirements = useMemo(
     () =>
@@ -109,7 +129,11 @@ export default function AnalysisDashboard({
             ...requirement,
             item,
             status: "unclear",
-            explanation: "Edited by you. Recheck this change against the original request.",
+            evidence: "",
+            evidenceStart: null,
+            evidenceEnd: null,
+            editedByUser: true,
+            explanation: "Edited by you. Confirm only if this exact detail appears in a client message.",
           }
         : requirement,
     );
@@ -123,9 +147,63 @@ export default function AnalysisDashboard({
   }
 
   function setRequirementStatus(id: string, status: RequirementStatus) {
-    const nextAnalysis = changeRequirementStatus(analysis, id, status);
+    const nextAnalysis = changeRequirementStatus(analysis, id, status, originalRequest);
     onAnalysisChange(nextAnalysis);
     onBriefChange(syncBriefWithAnalysis(brief, analysis, nextAnalysis, questions));
+  }
+
+  function submitClientReply() {
+    try {
+      onClientReply(replyText);
+      setReplyText("");
+      setReplyError(null);
+      setNotice("Client reply re-analysed.");
+      window.setTimeout(() => setNotice(null), 3_500);
+    } catch (error) {
+      setReplyError(error instanceof Error ? error.message : "The reply could not be analyzed.");
+    }
+  }
+
+  function saveCurrentBrief() {
+    const saved: SavedBrief = {
+      id: crypto.randomUUID(),
+      savedAt: new Date().toISOString(),
+      messages: [...clientMessages],
+      analysis,
+      questions,
+      brief,
+      changes,
+    };
+    try {
+      setSavedBriefs(saveBriefToHistory(window.localStorage, saved));
+      setNotice("Brief saved in this browser only.");
+    } catch (error) {
+      setHistoryError(error instanceof Error ? error.message : "The brief could not be saved.");
+    }
+    window.setTimeout(() => setNotice(null), 3_500);
+  }
+
+  function toggleSavedBriefs() {
+    if (isHistoryOpen) {
+      setIsHistoryOpen(false);
+      return;
+    }
+    try {
+      setSavedBriefs(listSavedBriefs(window.localStorage));
+      setHistoryError(null);
+      setIsHistoryOpen(true);
+    } catch (error) {
+      setHistoryError(error instanceof Error ? error.message : "Saved briefs could not be opened.");
+    }
+  }
+
+  function deleteSavedBrief(id: string) {
+    try {
+      setSavedBriefs(deleteBriefFromHistory(window.localStorage, id));
+      setHistoryError(null);
+    } catch (error) {
+      setHistoryError(error instanceof Error ? error.message : "The saved brief could not be deleted.");
+    }
   }
 
   function showEvidence(requirement: Requirement) {
@@ -166,14 +244,17 @@ export default function AnalysisDashboard({
             <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">{analysis.summary}</p>
           </div>
           <div className="readiness-panel">
-            <div className="flex items-end justify-between gap-4">
-              <div><span className="section-label">CATEGORIES SETTLED</span><p className="mt-1 text-2xl font-bold">{settled}<span className="text-base font-medium text-slate-400"> / 8</span></p></div>
-              <span className="readiness-icon"><Check size={18} /></span>
+            <div className="flex items-center justify-between gap-3">
+              <span className="section-label">PROJECT READINESS</span>
+              <span className={`readiness-status ${readiness.status.toLowerCase().replace(" ", "-")}`}>
+                {readiness.status}
+              </span>
             </div>
-            <div className="readiness-meter" role="progressbar" aria-label="Categories settled" aria-valuemin={0} aria-valuemax={8} aria-valuenow={settled}>
-              <span style={{ width: `${(settled / 8) * 100}%` }} />
-            </div>
-            <p className="mt-2 text-xs leading-4 text-slate-600">Information completeness—not a guarantee that the project is ready.</p>
+            <ul className="readiness-reasons">
+              {readiness.reasons.length
+                ? readiness.reasons.map((reason, index) => <li key={`${index}-${reason}`}>{reason}</li>)
+                : <li className="readiness-success"><Check size={13} /> All analyzed details are confirmed with no conflicts.</li>}
+            </ul>
           </div>
         </div>
 
@@ -211,7 +292,7 @@ export default function AnalysisDashboard({
           <div className="analysis-grid">
             <section className="source-panel">
               <div className="panel-title">
-                <div><span className="section-label text-coral">THE SOURCE</span><h2>Original request</h2></div>
+                  <div><span className="section-label text-coral">THE SOURCE</span><h2>{clientMessages.length > 1 ? "Client messages" : "Original request"}</h2></div>
                 <span className="text-xs text-slate-600">Exact wording</span>
               </div>
               <div className="source-legend">
@@ -224,7 +305,29 @@ export default function AnalysisDashboard({
                 requirements={analysis.requirements}
                 activeId={activeRequirementId}
               />
+              {clientMessages.length > 1 && (
+                <p className="message-order-note">Original request first, followed by client replies in order.</p>
+              )}
               <div className="source-note"><CircleHelp size={14} /> Click a quote in the brief to find it here.</div>
+              <div className="client-reply-entry no-print">
+                <label htmlFor="client-reply" className="section-label">ADD A CLIENT REPLY</label>
+                <textarea
+                  id="client-reply"
+                  className="request-textarea client-reply-textarea"
+                  value={replyText}
+                  rows={3}
+                  placeholder="Paste the client's answer here…"
+                  onChange={(event) => setReplyText(event.target.value)}
+                />
+                {replyError && <p className="reply-error" role="alert">{replyError}</p>}
+                <button
+                  className="secondary-button compact mt-2"
+                  onClick={submitClientReply}
+                  disabled={!replyText.trim()}
+                >
+                  Re-analyse reply
+                </button>
+              </div>
             </section>
 
             <section className="requirements-panel">
@@ -232,6 +335,19 @@ export default function AnalysisDashboard({
                 <div><span className="section-label text-coral">THE FIRST DRAFT</span><h2>Requirements</h2></div>
                 <span className="count-pill">{analysis.requirements.length} items</span>
               </div>
+              {clientMessages.length > 1 && (
+                <section className="reply-changes" aria-live="polite">
+                  <h3>What changed after the reply?</h3>
+                  {changes.length
+                    ? <ul>{changes.map((change) => (
+                        <li key={change.category}>
+                          <strong>{categoryLabel(change.category)}:</strong>
+                          <span> {change.before} → {change.after}</span>
+                        </li>
+                      ))}</ul>
+                    : <p>No requirement changes were detected by the rules.</p>}
+                </section>
+              )}
               <div className="filter-bar" role="group" aria-label="Filter requirements">
                 {filterOptions.map((option) => (
                   <button
@@ -275,7 +391,13 @@ export default function AnalysisDashboard({
                 className="subtle-action"
                 onClick={() => onQuestionsChange([
                   ...questions,
-                  { id: crypto.randomUUID(), text: "", priority: "medium", relatedCategory: "pages" },
+                  {
+                    id: crypto.randomUUID(),
+                    text: "",
+                    priority: "medium",
+                    relatedCategory: "pages",
+                    editedByUser: true,
+                  },
                 ])}
               >
                 <Plus size={15} /> Add question
@@ -311,6 +433,12 @@ export default function AnalysisDashboard({
             <div className="panel-title brief-editor-heading no-print">
               <div><span className="section-label text-coral">THE HANDOFF</span><h2>Editable project brief</h2></div>
               <div className="flex flex-wrap gap-2">
+                <button className="secondary-button compact" onClick={saveCurrentBrief}>
+                  Save brief
+                </button>
+                <button className="secondary-button compact" onClick={toggleSavedBriefs}>
+                  {isHistoryOpen ? "Hide saved briefs" : "Saved briefs"}
+                </button>
                 <button className="secondary-button compact" onClick={() => setIsEditingBrief((value) => !value)}>
                   <Pencil size={14} /> {isEditingBrief ? "Done editing" : "Edit brief"}
                 </button>
@@ -345,6 +473,33 @@ export default function AnalysisDashboard({
               {formatClientBrief(brief)}
             </pre>
           </section>
+          {historyError && <p className="history-error" role="alert">{historyError}</p>}
+          {isHistoryOpen && (
+            <section className="input-card saved-briefs no-print">
+              <div className="panel-title">
+                <div><span className="section-label text-coral">THIS BROWSER ONLY</span><h2>Saved briefs</h2></div>
+                <span className="text-xs text-slate-600">Saved only when you click Save</span>
+              </div>
+              {savedBriefs.length ? (
+                <ul>
+                  {savedBriefs.map((saved) => (
+                    <li className="saved-brief-row" key={saved.id}>
+                      <div>
+                        <strong>{saved.brief.overview || "Project brief"}</strong>
+                        <p>{new Date(saved.savedAt).toLocaleString()}</p>
+                      </div>
+                      <div className="flex shrink-0 gap-2">
+                        <button className="secondary-button compact" onClick={() => onOpenSavedBrief(saved)}>Open</button>
+                        <button className="secondary-button compact" onClick={() => deleteSavedBrief(saved.id)}>
+                          <Trash2 size={13} /> Delete
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="empty-history">No briefs have been saved in this browser.</p>}
+            </section>
+          )}
         </div>
 
         {notice && <div className="toast no-print" role="status">{notice}</div>}
@@ -381,7 +536,7 @@ function HighlightedRequest({
 
   return (
     <div>
-      <div id="source-request" className="source-text" role="region" aria-label="Original request, word for word">
+      <div id="source-request" className="source-text" role="region" aria-label="Client messages, word for word">
         {points.slice(0, -1).map((start, index) => {
           const end = points[index + 1];
           const activeEvidence = evidence.find(
@@ -431,7 +586,10 @@ function RequirementCard({
   return (
     <article className={`requirement-card ${active ? "selected" : ""}`}>
       <div className="flex items-center justify-between gap-3">
-        <span className="section-label">{categoryLabel(requirement.category)}</span>
+        <div className="flex items-center gap-2">
+          <span className="section-label">{categoryLabel(requirement.category)}</span>
+          {requirement.editedByUser && <span className="edited-by-you">Edited by you</span>}
+        </div>
         <label className="status-control no-print">
           <span className="sr-only">Status for {categoryLabel(requirement.category)}</span>
           <select

@@ -69,7 +69,7 @@ export default function RequestPage({
           <div className="mt-6 flex flex-col gap-4 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-2 text-xs leading-5 text-slate-500">
               <ShieldCheck size={16} className="mt-0.5 shrink-0 text-green-700" />
-              <p className="m-0 max-w-md">Your text is analyzed with built-in rules. It isn’t sent to an AI provider or stored by the app.</p>
+              <p className="m-0 max-w-md">Your text is analyzed in this browser with built-in rules. It isn’t sent to a server or AI/search provider.</p>
             </div>
             <button className="primary-button justify-center" onClick={onAnalyze} disabled={isLoading || !requestText.trim()}>
               {isLoading ? <><LoaderCircle size={16} className="animate-spin" /> Analysing…</> : <>Analyse request <ArrowRight size={16} /></>}
@@ -78,7 +78,7 @@ export default function RequestPage({
         </section>
 
         <div className="mt-5 flex items-center justify-center gap-2 text-xs text-slate-500">
-          <Check size={14} className="text-green-700" /> One analysis request. No accounts, database, or automatic client messages.
+          <Check size={14} className="text-green-700" /> No account or database. Saving is optional and stays in this browser.
         </div>
       </div>
     </main>

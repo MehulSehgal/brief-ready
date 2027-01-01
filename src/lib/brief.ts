@@ -1,6 +1,5 @@
 import {
   categoryLabel,
-  categories,
   type AnalysisResult,
   type FollowUpQuestion,
   type ProjectBrief,
@@ -73,10 +72,11 @@ export function syncBriefWithAnalysis(
   currentBrief: ProjectBrief,
   previousAnalysis: AnalysisResult,
   nextAnalysis: AnalysisResult,
-  questions: FollowUpQuestion[],
+  previousQuestions: FollowUpQuestion[],
+  nextQuestions: FollowUpQuestion[] = previousQuestions,
 ): ProjectBrief {
-  const previousDraft = createBrief(previousAnalysis, questions);
-  const nextDraft = createBrief(nextAnalysis, questions);
+  const previousDraft = createBrief(previousAnalysis, previousQuestions);
+  const nextDraft = createBrief(nextAnalysis, nextQuestions);
 
   return {
     overview:
@@ -108,15 +108,6 @@ export function syncBriefWithAnalysis(
         ? nextDraft.definitionOfDone
         : currentBrief.definitionOfDone,
   };
-}
-
-export function countSettledCategories(analysis: AnalysisResult): number {
-  return categories.filter((category) => {
-    const requirements = analysis.requirements.filter(
-      (requirement) => requirement.category === category.id,
-    );
-    return requirements.length > 0 && requirements.every((item) => item.status === "confirmed");
-  }).length;
 }
 
 export function formatBrief(brief: ProjectBrief): string {

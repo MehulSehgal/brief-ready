@@ -25,6 +25,8 @@ export interface Requirement {
   evidenceStart: number | null;
   evidenceEnd: number | null;
   explanation: string;
+  conflict?: boolean;
+  editedByUser?: boolean;
 }
 
 export interface FollowUpQuestion {
@@ -32,6 +34,13 @@ export interface FollowUpQuestion {
   text: string;
   priority: QuestionPriority;
   relatedCategory: Category;
+  editedByUser?: boolean;
+}
+
+export interface AnalysisChange {
+  category: Category;
+  before: string;
+  after: string;
 }
 
 export interface AnalysisResult {

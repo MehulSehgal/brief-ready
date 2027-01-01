@@ -191,6 +191,7 @@ function createRequirement(
   explanation: string,
   requestText: string,
   evidenceMatch?: TextMatch,
+  conflict = false,
 ): Requirement {
   const evidence = evidenceMatch ? snippet(requestText, evidenceMatch) : null;
   return {
@@ -202,6 +203,7 @@ function createRequirement(
     evidenceStart: evidence?.start ?? null,
     evidenceEnd: evidence?.end ?? null,
     explanation,
+    conflict,
   };
 }
 
@@ -294,6 +296,7 @@ function classifyFeatures(text: string): Requirement {
       "The request both includes and excludes this feature; confirm which instruction is current.",
       text,
       conflictingMentions[0],
+      true,
     );
   }
   const typo = matches.find((match) => match.typo);
@@ -496,6 +499,7 @@ function classifyDeadline(text: string): Requirement {
       "The request includes multiple deadline statements; confirm which one is current.",
       text,
       precise ?? undefined,
+      true,
     );
   }
   if (precise) {

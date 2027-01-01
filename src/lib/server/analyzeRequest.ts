@@ -310,6 +310,15 @@ function classifyDeadline(text: string): Requirement {
   return createRequirement("deadline", "missing", "Not specified", "No delivery date was given.", text);
 }
 
+function budgetIsApproximate(text: string, amount: TextMatch): boolean {
+  const sentence = snippet(text, amount);
+  const surroundingText =
+    `${text.slice(sentence.start, amount.start)} ${text.slice(amount.end, sentence.end)}`;
+  return /\b(?:about|around|approx(?:imately)?|roughly|maybe|up to|at least|no more than|not exceed|maximum|minimum|starting at|less than|more than|or less|or more)\b/i.test(
+    surroundingText,
+  );
+}
+
 function classifyBudget(text: string): Requirement {
   const range = firstMatch(text, [
     /\b(?:(?:between|from)\s+)?(?:[$€£₹]\s*)?\d[\d,]*(?:\.\d{1,2})?\s?[kKmM]?\s*(?:to|through|and|[-–—])\s*(?:[$€£₹]\s*)?\d[\d,]*(?:\.\d{1,2})?\s?[kKmM]?\b/i,
@@ -321,11 +330,14 @@ function classifyBudget(text: string): Requirement {
     );
     const hasCurrency = /[$€£₹]|\b(?:USD|EUR|GBP|INR|dollars?|rupees?)\b/i.test(range.text);
     if (hasBudgetContext || hasCurrency) {
+      const approximate = budgetIsApproximate(text, range);
       return createRequirement(
         "budget",
-        "confirmed",
-        range.text.trim(),
-        "A budget range is stated.",
+        approximate ? "unclear" : "confirmed",
+        `${approximate ? "To be confirmed: " : ""}${range.text.trim()}`,
+        approximate
+          ? "This is an approximate or bounded range; confirm the agreed budget."
+          : "A budget range is stated.",
         text,
         range,
       );
@@ -337,8 +349,7 @@ function classifyBudget(text: string): Requirement {
     /\b\d[\d,]*(?:\.\d{1,2})?\s?(?:USD|EUR|GBP|INR|dollars?|rupees?)\b/i,
   ]);
   if (amount) {
-    const prefix = text.slice(Math.max(0, amount.start - 24), amount.start);
-    const approximate = /\b(?:about|around|approximately|roughly|maybe)\s*$/i.test(prefix);
+    const approximate = budgetIsApproximate(text, amount);
     return createRequirement(
       "budget",
       approximate ? "unclear" : "confirmed",

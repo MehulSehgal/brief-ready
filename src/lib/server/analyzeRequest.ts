@@ -121,7 +121,15 @@ function classifyPages(text: string): Requirement {
   for (const pageList of text.matchAll(pageListPattern)) {
     const value = pageList[1];
     const listStart = (pageList.index ?? 0) + pageList[0].indexOf(value);
-    namedPages.push(...matchTerms(value, pageTerms, listStart));
+    namedPages.push(
+      ...matchTerms(value, pageTerms, listStart).filter(
+        (match) =>
+          !(
+            match.text.toLowerCase() === "contact" &&
+            /^\s+form\b/i.test(text.slice(match.end))
+          ),
+      ),
+    );
   }
   namedPages.sort((left, right) => left.start - right.start);
   if (namedPages.length) {

@@ -43,9 +43,14 @@ test("recognizes explicit pages, dates, budgets, assignments, and completion cri
 
 test("does not infer pages from feature names and preserves excluded feature statements", () => {
   const pages = analyzeRequest("We need a contact form and a gallery.");
+  const pageListWithFeature = analyzeRequest("Pages include a contact form and a gallery.");
   const excluded = analyzeRequest("We do not need a gallery.");
 
   assert.equal(pages.requirements.find((item) => item.category === "pages")?.status, "missing");
+  assert.equal(
+    pageListWithFeature.requirements.find((item) => item.category === "pages")?.status,
+    "missing",
+  );
   assert.equal(
     excluded.requirements.find((item) => item.category === "features")?.item,
     "gallery (not needed)",

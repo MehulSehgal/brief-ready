@@ -27,7 +27,7 @@ Analysis runs with deterministic rules in the serverless API. It checks for expl
 
 Rule-based analysis is private and predictable, but less flexible than an LLM: unusual wording may not be recognized. Review the draft and confirm scope with the client before sharing it.
 
-The dashboard lets you filter and edit requirements, review source evidence, manage follow-up questions, edit the project brief, copy it, or print/save it as a PDF.
+The dashboard lets you filter and edit requirements, review source evidence, manage follow-up questions, edit the project brief, copy it, download it as text, or print/save it as a PDF.
 
 ## Tests and production build
 

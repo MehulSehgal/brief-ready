@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { analyzeRequest } from "../src/lib/server/analyzeRequest.ts";
-import { createBrief, syncBriefWithAnalysis } from "../src/lib/brief.ts";
+import { createBrief, formatBrief, syncBriefWithAnalysis } from "../src/lib/brief.ts";
 
 test("updates generated brief sections after a requirement changes", () => {
   const original = analyzeRequest("We need a contact form.");
@@ -36,4 +36,21 @@ test("preserves brief sections the user already customized", () => {
 
   assert.equal(synchronized.overview, "My custom overview.");
   assert.match(synchronized.confirmed, /Updated form/);
+});
+
+test("formats every editable brief section for plain-text export", () => {
+  const brief = createBrief(analyzeRequest("We need a contact form."), []);
+  const text = formatBrief(brief);
+
+  for (const heading of [
+    "PROJECT OVERVIEW",
+    "CONFIRMED REQUIREMENTS",
+    "UNCLEAR REQUIREMENTS",
+    "MISSING INFORMATION",
+    "CLIENT RESPONSIBILITIES",
+    "QUESTIONS TO ASK",
+    "DEFINITION OF DONE",
+  ]) {
+    assert.ok(text.includes(heading), heading);
+  }
 });

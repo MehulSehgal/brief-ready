@@ -4,6 +4,7 @@ import {
   Check,
   CircleHelp,
   Copy,
+  Download,
   Pencil,
   Plus,
   Printer,
@@ -102,6 +103,16 @@ export default function AnalysisDashboard({
       setNotice("Clipboard access was blocked. Select and copy the text manually.");
     }
     window.setTimeout(() => setNotice(null), 3_500);
+  }
+
+  function downloadBrief() {
+    const file = new Blob([formatBrief(brief)], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "briefready-project-brief.txt";
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
   }
 
   return (
@@ -217,6 +228,9 @@ export default function AnalysisDashboard({
               </button>
               <button className="secondary-button compact" onClick={() => copyText(formatBrief(brief), "Project brief copied.")}>
                 <Copy size={14} /> Copy brief
+              </button>
+              <button className="secondary-button compact" onClick={downloadBrief}>
+                <Download size={14} /> Download TXT
               </button>
               <button className="secondary-button compact" onClick={() => window.print()}>
                 <Printer size={14} /> Download PDF

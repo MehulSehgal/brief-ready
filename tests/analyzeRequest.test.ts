@@ -59,6 +59,19 @@ test("recognizes common content, media, and brand assets", () => {
   assert.equal(content?.item, "product images, video clips, brand guidelines");
 });
 
+test("recognizes responsibility statements in active and passive voice", () => {
+  for (const request of [
+    "The client is responsible for supplying the copy.",
+    "The client provides the final images.",
+    "The logo is supplied by the client.",
+  ]) {
+    const responsibility = analyzeRequest(request)
+      .requirements.find((item) => item.category === "responsibilities");
+    assert.equal(responsibility?.status, "confirmed", request);
+    assert.ok(responsibility?.evidence);
+  }
+});
+
 test("does not infer pages from feature names and preserves excluded feature statements", () => {
   const pages = analyzeRequest("We need a contact form and a gallery.");
   const pageListWithFeature = analyzeRequest("Pages include a contact form and a gallery.");

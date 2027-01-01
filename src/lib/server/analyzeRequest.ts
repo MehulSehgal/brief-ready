@@ -370,11 +370,16 @@ function classifyResponsibilities(text: string): Requirement {
   const assignment = firstMatch(text, [
     /\b(?:i|we|client|you)\s+(?:will|can|should|must)\s+(?:send|provide|supply|write|create|handle|deliver|approve|review)\b[^.!?\n]*/i,
     /\b(?:i'?ll|we'?ll|you'?ll)\s+(?:send|provide|supply|write|create|handle|deliver|approve|review)\b[^.!?\n]*/i,
+    /\b(?:the\s+)?(?:client|i|we|you|designer|developer|agency|team)\s+(?:is|are)\s+responsible\s+for\b[^.!?\n]*/i,
+    /\b(?:the\s+)?(?:client|i|we|you|designer|developer|agency|team)\s+(?:provides?|supplies?|writes?|creates?|handles?|delivers?|approves?|reviews?)\b[^.!?\n]*/i,
+    /\b[^.!?\n]+\s+(?:is|are)\s+(?:provided|supplied|written|created|handled|delivered|approved|reviewed)\s+by\s+(?:the\s+)?(?:client|us|me|our team)\b/i,
   ]);
   if (assignment) {
     return createRequirement("responsibilities", "confirmed", assignment.text.trim(), "The request assigns a client or project responsibility.", text, assignment);
   }
-  const mention = firstMatch(text, [/\b(?:responsibilit(?:y|ies)|client will|we will|i will)\b/i]);
+  const mention = firstMatch(text, [
+    /\b(?:responsibilit(?:y|ies)|client will|we will|i will|client provides?|client supplies?)\b/i,
+  ]);
   if (mention) {
     return createRequirement("responsibilities", "unclear", "To be confirmed: who supplies what", "Responsibilities are mentioned but not assigned clearly.", text, mention);
   }

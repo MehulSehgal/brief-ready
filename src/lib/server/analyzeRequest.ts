@@ -25,7 +25,12 @@ const featureTerms = [
   "login", "sign-up", "dashboard", "map", "calendar", "payment", "file upload",
   "live chat", "notifications", "subscription", "filters",
 ];
-const contentTerms = ["photos", "images", "copy", "text", "logo", "product descriptions"];
+const contentTerms = [
+  "product descriptions", "product images", "video clips", "brand guidelines",
+  "brand assets", "illustrations", "documents", "copywriting", "translations",
+  "photos", "images", "videos", "video", "copy", "text", "logo", "fonts",
+  "icons", "audio",
+];
 const pageTerms = [
   "home", "landing", "about", "contact", "services", "pricing", "faq", "portfolio", "shop",
 ];

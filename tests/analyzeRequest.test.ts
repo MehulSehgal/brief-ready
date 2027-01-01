@@ -50,6 +50,15 @@ test("recognizes common commerce and account features", () => {
   assert.equal(features?.item, "shopping cart, product reviews, social login");
 });
 
+test("recognizes common content, media, and brand assets", () => {
+  const content = analyzeRequest(
+    "The client will provide product images, video clips, and brand guidelines.",
+  ).requirements.find((item) => item.category === "content");
+
+  assert.equal(content?.status, "confirmed");
+  assert.equal(content?.item, "product images, video clips, brand guidelines");
+});
+
 test("does not infer pages from feature names and preserves excluded feature statements", () => {
   const pages = analyzeRequest("We need a contact form and a gallery.");
   const pageListWithFeature = analyzeRequest("Pages include a contact form and a gallery.");

@@ -105,6 +105,17 @@ test("treats relative timing as unclear until a calendar date is agreed", () => 
   }
 });
 
+test("does not confirm impossible calendar dates", () => {
+  const invalid = analyzeRequest("Deliver by February 30, 2027.")
+    .requirements.find((item) => item.category === "deadline");
+  const leapYear = analyzeRequest("Deliver by February 29, 2028.")
+    .requirements.find((item) => item.category === "deadline");
+
+  assert.equal(invalid?.status, "unclear");
+  assert.equal(invalid?.evidence, "Deliver by February 30, 2027.");
+  assert.equal(leapYear?.status, "confirmed");
+});
+
 test("rejects empty and oversized requests", () => {
   assert.throws(() => analyzeRequest("   "), /Paste a client request/);
   assert.throws(() => analyzeRequest("a".repeat(MAX_REQUEST_LENGTH + 1)), /characters/);

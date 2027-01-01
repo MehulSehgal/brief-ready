@@ -240,6 +240,44 @@ function classifyDesign(text: string): Requirement {
   return createRequirement("design", "missing", "Not specified", "No visual direction was given.", text);
 }
 
+function validCalendarDate(year: number, month: number, day: number): boolean {
+  if (year < 1000 || month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day;
+}
+
+function hasValidCalendarDate(value: string): boolean {
+  const iso = value.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);
+  if (iso) {
+    return validCalendarDate(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+  }
+
+  const monthNames = [
+    "january", "february", "march", "april", "may", "june", "july",
+    "august", "september", "october", "november", "december",
+  ];
+  const named = value.match(
+    /\b(january|february|march|april|may|june|july|august|september|october|november|december)\s+(\d{1,2})(?:,?\s+(\d{4}))?\b/i,
+  );
+  if (named) {
+    const month = monthNames.indexOf(named[1].toLowerCase()) + 1;
+    return validCalendarDate(Number(named[3] ?? 2000), month, Number(named[2]));
+  }
+
+  const numeric = value.match(/\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?\b/);
+  if (numeric) {
+    const year = Number(numeric[3] ?? 2000);
+    const normalizedYear = year < 100 ? year + 2000 : year;
+    const firstOrder = validCalendarDate(normalizedYear, Number(numeric[1]), Number(numeric[2]));
+    const secondOrder = validCalendarDate(normalizedYear, Number(numeric[2]), Number(numeric[1]));
+    return firstOrder || secondOrder;
+  }
+
+  return true;
+}
+
 function classifyDeadline(text: string): Requirement {
   const vague = matchTerms(text, vagueTiming);
   if (vague.length) {
@@ -257,6 +295,16 @@ function classifyDeadline(text: string): Requirement {
     /\b(?:deadline|due date|delivery date)\s*[:=]\s*[^,.!?\n]+/i,
   ]);
   if (precise) {
+    if (!hasValidCalendarDate(precise.text)) {
+      return createRequirement(
+        "deadline",
+        "unclear",
+        `To be confirmed: ${precise.text}`,
+        "This date does not appear on the calendar; confirm the intended deadline.",
+        text,
+        precise,
+      );
+    }
     return createRequirement("deadline", "confirmed", precise.text, "A specific delivery time is stated.", text, precise);
   }
   return createRequirement("deadline", "missing", "Not specified", "No delivery date was given.", text);

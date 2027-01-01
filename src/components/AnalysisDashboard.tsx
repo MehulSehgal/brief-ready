@@ -15,6 +15,7 @@ import {
   formatBrief,
   syncBriefWithAnalysis,
 } from "../lib/brief.ts";
+import { formatQuestionsAsMessage } from "../lib/questions.ts";
 import {
   categories,
   categoryLabel,
@@ -219,6 +220,10 @@ export default function AnalysisDashboard({
                 .map((text, index) => `${index + 1}. ${text}`)
                 .join("\n"),
               "Questions copied.",
+            )}
+            onCopyAsMessage={() => copyText(
+              formatQuestionsAsMessage(questions),
+              "Message copied.",
             )}
           />
         </section>

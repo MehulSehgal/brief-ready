@@ -5,30 +5,45 @@ interface QuestionsPanelProps {
   questions: FollowUpQuestion[];
   onChange: (questions: FollowUpQuestion[]) => void;
   onCopy: () => void;
+  onCopyAsMessage: () => void;
 }
 
 const priorities: QuestionPriority[] = ["high", "medium", "low"];
 
-export default function QuestionsPanel({ questions, onChange, onCopy }: QuestionsPanelProps) {
+export default function QuestionsPanel({
+  questions,
+  onChange,
+  onCopy,
+  onCopyAsMessage,
+}: QuestionsPanelProps) {
   function updateQuestion(id: string, changes: Partial<FollowUpQuestion>) {
     onChange(questions.map((question) => question.id === id ? { ...question, ...changes } : question));
   }
 
   return (
     <div>
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="m-0 text-xs text-slate-500">
           {questions.length
             ? "Edit questions and priorities, or add your own before you send anything."
             : "No follow-up questions were suggested. Add any you still need to ask."}
         </p>
-        <button
-          className="subtle-action"
-          onClick={onCopy}
-          disabled={!questions.some((question) => question.text.trim())}
-        >
-          <Copy size={14} /> Copy all
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            className="subtle-action"
+            onClick={onCopy}
+            disabled={!questions.some((question) => question.text.trim())}
+          >
+            <Copy size={14} /> Copy all
+          </button>
+          <button
+            className="subtle-action"
+            onClick={onCopyAsMessage}
+            disabled={!questions.some((question) => question.text.trim())}
+          >
+            <Copy size={14} /> Copy as message
+          </button>
+        </div>
       </div>
       <div className="grid gap-2">
         {questions.map((question, index) => (

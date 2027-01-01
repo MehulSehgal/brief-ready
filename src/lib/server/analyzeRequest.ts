@@ -18,7 +18,11 @@ const vagueStyle = [
   "modern", "contemporary", "sleek", "clean", "simple", "minimal",
   "beautiful", "premium", "professional", "user-friendly", "on-brand", "cool",
 ];
-const vagueTiming = ["quickly", "soon", "asap", "at the earliest", "when possible"];
+const vagueTiming = [
+  "as soon as possible", "at the earliest", "right away", "next week", "next month",
+  "this week", "this month", "end of month", "within a week", "in two weeks",
+  "when possible", "quickly", "soon", "asap", "urgent",
+];
 const featureTerms = [
   "contact form", "gallery", "booking", "checkout", "shopping cart", "cart",
   "product reviews", "reviews", "search", "blog", "newsletter", "social login",

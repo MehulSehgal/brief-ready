@@ -95,6 +95,16 @@ test("keeps approximate budget and generic content mentions unclear", () => {
   assert.equal(requirements.budget.status, "unclear");
 });
 
+test("treats relative timing as unclear until a calendar date is agreed", () => {
+  for (const phrase of ["as soon as possible", "next month", "within a week", "urgent"]) {
+    const deadline = analyzeRequest(`Please deliver the website ${phrase}.`)
+      .requirements.find((item) => item.category === "deadline");
+
+    assert.equal(deadline?.status, "unclear", phrase);
+    assert.equal(deadline?.evidence.includes(phrase), true, phrase);
+  }
+});
+
 test("rejects empty and oversized requests", () => {
   assert.throws(() => analyzeRequest("   "), /Paste a client request/);
   assert.throws(() => analyzeRequest("a".repeat(MAX_REQUEST_LENGTH + 1)), /characters/);

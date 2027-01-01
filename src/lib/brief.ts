@@ -1,9 +1,43 @@
-import { categoryLabel, categories, type AnalysisResult, type FollowUpQuestion, type ProjectBrief } from "../types.ts";
+import {
+  categoryLabel,
+  categories,
+  type AnalysisResult,
+  type FollowUpQuestion,
+  type ProjectBrief,
+  type Requirement,
+} from "../types.ts";
 
 function itemsForCategory(analysis: AnalysisResult, category: string): string[] {
   return analysis.requirements
     .filter((requirement) => requirement.category === category)
     .map((requirement) => requirement.item);
+}
+
+export function summarizeProject(requirements: Requirement[]): string {
+  if (!requirements.length) return "No project details are available yet.";
+
+  const featureScope = requirements.find((requirement) => requirement.category === "features");
+  const featureSummary =
+    !featureScope || featureScope.status === "missing"
+      ? "Feature scope has not been specified."
+      : featureScope.status === "unclear"
+        ? `Feature scope needs confirmation: ${featureScope.item.replace(/^To be confirmed:\s*/i, "")}.`
+        : featureScope.item.trim().toLowerCase() === "not specified"
+          ? "Feature scope was marked confirmed, but details are not recorded."
+        : `Confirmed feature scope: ${featureScope.item}.`;
+  const stillToConfirm = requirements
+    .filter((requirement) => requirement.category !== "features" && requirement.status !== "confirmed")
+    .map((requirement) =>
+      requirement.status === "missing"
+        ? categoryLabel(requirement.category)
+        : `${categoryLabel(requirement.category)} (${requirement.item.replace(/^To be confirmed:\s*/i, "")})`,
+    );
+
+  return `${featureSummary} ${
+    stillToConfirm.length
+      ? `Still to confirm: ${stillToConfirm.join(", ")}.`
+      : "Other project details are confirmed."
+  }`;
 }
 
 export function createBrief(
@@ -21,7 +55,7 @@ export function createBrief(
       .join("\n") || "None identified.";
 
   return {
-    overview: analysis.summary,
+    overview: summarizeProject(analysis.requirements),
     confirmed: linesFor("confirmed"),
     unclear: linesFor("unclear"),
     missing: linesFor("missing"),

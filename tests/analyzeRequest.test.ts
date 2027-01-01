@@ -15,6 +15,13 @@ test("analyzes the example request and quotes exact original sentences", () => {
   assert.equal(requirements.design.status, "unclear");
   assert.equal(requirements.deadline.status, "unclear");
   assert.equal(requirements.pages.status, "missing");
+  assert.match(result.summary, /Confirmed feature scope: contact form, gallery/);
+  assert.match(result.summary, /Still to confirm: Pages/);
+  assert.doesNotMatch(result.summary, /Found \d+ of 8 categories/);
+  assert.match(
+    analyzeRequest("Build a website.").summary,
+    /Feature scope has not been specified/,
+  );
   assert.equal(result.questions[0].relatedCategory, "pages");
   assert.equal(result.requirements.length, 8);
   for (const requirement of result.requirements) {

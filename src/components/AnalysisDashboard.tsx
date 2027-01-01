@@ -13,6 +13,7 @@ import {
 import {
   countSettledCategories,
   formatBrief,
+  summarizeProject,
   syncBriefWithAnalysis,
 } from "../lib/brief.ts";
 import { formatQuestionsAsMessage } from "../lib/questions.ts";
@@ -73,18 +74,20 @@ export default function AnalysisDashboard({
   );
 
   function editRequirement(id: string, item: string) {
+    const requirements: Requirement[] = analysis.requirements.map((requirement) =>
+      requirement.id === id
+        ? {
+            ...requirement,
+            item,
+            status: "unclear",
+            explanation: "Edited by you. Recheck this change against the original request.",
+          }
+        : requirement,
+    );
     const nextAnalysis: AnalysisResult = {
       ...analysis,
-      requirements: analysis.requirements.map((requirement) =>
-        requirement.id === id
-          ? {
-              ...requirement,
-              item,
-              status: "unclear",
-              explanation: "Edited by you. Recheck this change against the original request.",
-            }
-          : requirement,
-      ),
+      summary: summarizeProject(requirements),
+      requirements,
     };
     onAnalysisChange(nextAnalysis);
     onBriefChange(syncBriefWithAnalysis(brief, analysis, nextAnalysis, questions));

@@ -20,6 +20,7 @@ test("updates generated brief sections after a requirement changes", () => {
 
   assert.match(synchronized.confirmed, /None identified/);
   assert.match(synchronized.unclear, /Contact form and spam protection/);
+  assert.match(synchronized.overview, /Feature scope needs confirmation/);
 });
 
 test("preserves brief sections the user already customized", () => {

@@ -7,6 +7,7 @@ import {
   type Requirement,
   type RequirementStatus,
 } from "../../types.ts";
+import { summarizeProject } from "../brief.ts";
 
 interface TextMatch {
   text: string;
@@ -677,10 +678,7 @@ export function analyzeRequest(requestText: string): AnalysisResult {
       return rank[left.priority] - rank[right.priority];
     });
 
-  const confirmedCount = requirements.filter((item) => item.status === "confirmed").length;
-  const summary = confirmedCount
-    ? `Found ${confirmedCount} of 8 categories with specific details. Review the remaining questions before agreeing on scope.`
-    : "No checklist categories have specific details yet. Start with the follow-up questions below.";
+  const summary = summarizeProject(requirements);
 
   return { summary, requirements, questions };
 }

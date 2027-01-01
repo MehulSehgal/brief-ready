@@ -5,6 +5,7 @@ import LandingPage from "./components/LandingPage.tsx";
 import RequestPage from "./components/RequestPage.tsx";
 import { analyzeClientRequest } from "./lib/api.ts";
 import { createBrief } from "./lib/brief.ts";
+import { sortQuestionsByPriority } from "./lib/questions.ts";
 import type { AnalysisResult, FollowUpQuestion, ProjectBrief } from "./types.ts";
 
 type Page = "home" | "request" | "analysis";
@@ -68,8 +69,9 @@ export default function App() {
   }
 
   function updateQuestions(nextQuestions: FollowUpQuestion[]) {
-    setQuestions(nextQuestions);
-    const questionLines = nextQuestions
+    const sortedQuestions = sortQuestionsByPriority(nextQuestions);
+    setQuestions(sortedQuestions);
+    const questionLines = sortedQuestions
       .map((question) => question.text.trim())
       .filter(Boolean)
       .map((text, index) => `${index + 1}. ${text}`);

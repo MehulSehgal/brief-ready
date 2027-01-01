@@ -107,6 +107,7 @@
 .source-legend span { display: inline-flex; align-items: center; gap: 5px; }.legend-swatch { width: 7px; height: 7px; border-radius: 50%; }.legend-swatch.confirmed { background: #64a28d; }.legend-swatch.unclear { background: #dfb54d; }.legend-swatch.missing { background: #d58b7e; }
 .source-text { min-height: 215px; border: 1px solid #eee8e0; border-radius: 7px; background: #fdfbf8; padding: 16px; color: #3f3e49; font-size: 13px; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
 .evidence-mark { border-radius: 2px; padding: 1px 0; color: inherit; transition: background-color .15s, outline .15s; }.evidence-mark.confirmed { background: #ddf2ea; }.evidence-mark.unclear { background: #fff0c5; }.evidence-mark.selected { outline: 2px solid #e47c69; outline-offset: 1px; }
+.evidence-mark:focus-visible { outline: 2px solid #25263a; outline-offset: 2px; }
 .source-note { display: flex; align-items: center; gap: 6px; margin-top: 12px; color: #8b8891; font-size: 10px; }
 .count-pill { border-radius: 20px; background: #f6f2ec; padding: 5px 8px; color: #75727d; font: 10px ui-monospace, monospace; }
 .filter-bar { display: flex; gap: 3px; overflow-x: auto; border-bottom: 1px solid #f0ebe6; padding: 9px 0; }

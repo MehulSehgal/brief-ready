@@ -95,6 +95,13 @@ export default function AnalysisDashboard({
     onBriefChange(syncBriefWithAnalysis(brief, analysis, nextAnalysis, questions));
   }
 
+  function showEvidence(requirement: Requirement) {
+    setActiveRequirementId(requirement.id);
+    const target = document.getElementById(`evidence-${requirement.id}`);
+    target?.scrollIntoView({ behavior: "smooth", block: "center" });
+    target?.focus({ preventScroll: true });
+  }
+
   async function copyText(text: string, successMessage: string) {
     try {
       await navigator.clipboard.writeText(text);
@@ -182,10 +189,7 @@ export default function AnalysisDashboard({
                   active={requirement.id === activeRequirementId}
                   onEdit={(item) => editRequirement(requirement.id, item)}
                   onStatusChange={(status) => setRequirementStatus(requirement.id, status)}
-                  onShowEvidence={() => {
-                    setActiveRequirementId(requirement.id);
-                    document.getElementById("source-request")?.scrollIntoView({ behavior: "smooth", block: "center" });
-                  }}
+                  onShowEvidence={() => showEvidence(requirement)}
                 />
               ))}
             </div>
@@ -264,6 +268,7 @@ function HighlightedRequest({
   requirements: Requirement[];
   activeId: string | null;
 }) {
+  const activeRequirement = requirements.find((item) => item.id === activeId);
   const evidence = requirements.filter(
     (item) =>
       item.evidence &&
@@ -276,26 +281,36 @@ function HighlightedRequest({
   ).sort((left, right) => left - right);
 
   return (
-    <div id="source-request" className="source-text" aria-label="Original request, word for word">
-      {points.slice(0, -1).map((start, index) => {
-        const end = points[index + 1];
-        const activeEvidence = evidence.find(
-          (item) => item.evidenceStart! <= start && item.evidenceEnd! >= end && item.id === activeId,
-        );
-        const match = activeEvidence ?? evidence.find(
-          (item) => item.evidenceStart! <= start && item.evidenceEnd! >= end,
-        );
-        if (!match) return <span key={`${start}-${end}`}>{request.slice(start, end)}</span>;
-        return (
-          <mark
-            key={`${start}-${end}`}
-            id={start === match.evidenceStart ? `evidence-${match.id}` : undefined}
-            className={`evidence-mark ${match.status} ${match.id === activeId ? "selected" : ""}`}
-          >
-            {request.slice(start, end)}
-          </mark>
-        );
-      })}
+    <div>
+      <div id="source-request" className="source-text" role="region" aria-label="Original request, word for word">
+        {points.slice(0, -1).map((start, index) => {
+          const end = points[index + 1];
+          const activeEvidence = evidence.find(
+            (item) => item.evidenceStart! <= start && item.evidenceEnd! >= end && item.id === activeId,
+          );
+          const match = activeEvidence ?? evidence.find(
+            (item) => item.evidenceStart! <= start && item.evidenceEnd! >= end,
+          );
+          if (!match) return <span key={`${start}-${end}`}>{request.slice(start, end)}</span>;
+          const isEvidenceStart = start === match.evidenceStart;
+          return (
+            <mark
+              key={`${start}-${end}`}
+              id={isEvidenceStart ? `evidence-${match.id}` : undefined}
+              tabIndex={isEvidenceStart ? -1 : undefined}
+              aria-label={isEvidenceStart ? `Source evidence: ${match.evidence}` : undefined}
+              className={`evidence-mark ${match.status} ${match.id === activeId ? "selected" : ""}`}
+            >
+              {request.slice(start, end)}
+            </mark>
+          );
+        })}
+      </div>
+      <span className="sr-only" role="status" aria-live="polite">
+        {activeRequirement
+          ? `Evidence selected for ${categoryLabel(activeRequirement.category)}: ${activeRequirement.evidence}`
+          : ""}
+      </span>
     </div>
   );
 }

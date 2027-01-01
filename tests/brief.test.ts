@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { analyzeRequest } from "../src/lib/server/analyzeRequest.ts";
-import { createBrief, formatBrief, syncBriefWithAnalysis } from "../src/lib/brief.ts";
+import {
+  createBrief,
+  formatBrief,
+  formatClientBrief,
+  syncBriefWithAnalysis,
+} from "../src/lib/brief.ts";
 
 test("updates generated brief sections after a requirement changes", () => {
   const original = analyzeRequest("We need a contact form.");
@@ -54,4 +59,21 @@ test("formats every editable brief section for plain-text export", () => {
   ]) {
     assert.ok(text.includes(heading), heading);
   }
+});
+
+test("formats a client brief without source quotes or duplicate items", () => {
+  const brief = createBrief(analyzeRequest("We need a contact form."), []);
+  const clientVersion = formatClientBrief({
+    ...brief,
+    confirmed: [
+      "• Features: contact form — “We need a contact form.”",
+      "• Features: contact form — “We need a contact form again.”",
+    ].join("\n"),
+    questions: "1. Which pages should we include?\n2. Which pages should we include?",
+  });
+
+  assert.doesNotMatch(clientVersion, /—\s+“[^”]*”/);
+  assert.equal((clientVersion.match(/Features: contact form/g) ?? []).length, 1);
+  assert.match(clientVersion, /1\. Which pages should we include\?/);
+  assert.doesNotMatch(clientVersion, /2\. Which pages should we include\?/);
 });

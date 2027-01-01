@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import {
   countSettledCategories,
+  formatClientBrief,
   formatBrief,
   summarizeProject,
   syncBriefWithAnalysis,
@@ -329,6 +330,20 @@ export default function AnalysisDashboard({
               isEditing={isEditingBrief}
               onChange={onBriefChange}
             />
+          </section>
+          <section className="input-card mt-7 no-print">
+            <div className="panel-title">
+              <div><span className="section-label text-coral">READY TO SHARE</span><h2>Client version</h2></div>
+              <button
+                className="secondary-button compact"
+                onClick={() => copyText(formatClientBrief(brief), "Client version copied.")}
+              >
+                <Copy size={14} /> Copy client version
+              </button>
+            </div>
+            <pre className="client-version-preview" aria-label="Client-ready brief preview">
+              {formatClientBrief(brief)}
+            </pre>
           </section>
         </div>
 

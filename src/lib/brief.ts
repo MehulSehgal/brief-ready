@@ -145,3 +145,36 @@ export function formatBrief(brief: ProjectBrief): string {
     brief.definitionOfDone,
   ].join("\n");
 }
+
+function cleanClientSection(section: string): string {
+  const seen = new Set<string>();
+  return section
+    .split("\n")
+    .map((line) => line.replace(/\s+—\s+“.*”$/, "").trim())
+    .filter((line) => {
+      if (!line) return false;
+      const normalized = line
+        .replace(/^(?:•\s*|\d+\.\s*)/, "")
+        .replace(/\s+/g, " ")
+        .toLowerCase();
+      if (seen.has(normalized)) return false;
+      seen.add(normalized);
+      return true;
+    })
+    .map((line, index) =>
+      /^\d+\.\s/.test(line) ? `${index + 1}. ${line.replace(/^\d+\.\s*/, "")}` : line,
+    )
+    .join("\n");
+}
+
+export function formatClientBrief(brief: ProjectBrief): string {
+  return formatBrief({
+    ...brief,
+    confirmed: cleanClientSection(brief.confirmed),
+    unclear: cleanClientSection(brief.unclear),
+    missing: cleanClientSection(brief.missing),
+    responsibilities: cleanClientSection(brief.responsibilities),
+    questions: cleanClientSection(brief.questions),
+    definitionOfDone: cleanClientSection(brief.definitionOfDone),
+  });
+}

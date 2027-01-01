@@ -388,8 +388,11 @@ function classifyResponsibilities(text: string): Requirement {
 
 function classifyDefinitionOfDone(text: string): Requirement {
   const criterion = firstMatch(text, [
-    /\b(?:approved|approval|sign[- ]off|accepted|acceptance criteria|launch(?:ed)?|live on|working on|passes? (?:the )?tests?)\b[^.!?\n]*/i,
-    /\b(?:done|complete|completed)\s+(?:when|once|if)\b[^.!?\n]*/i,
+    /\b(?:acceptance criteria|success criteria|definition of done)\s*[:=]\s*[^.!?\n]+/i,
+    /\b(?:done|complete|completed|finished)\s+(?:when|once|if)\b[^.!?\n]*/i,
+    /\b(?:success|completion)\s+(?:means|looks like)\b[^.!?\n]*/i,
+    /\b(?:must|required to|needs to)\s+(?:pass|meet|satisfy|include|work)\b[^.!?\n]*/i,
+    /\b(?:passes? (?:the )?tests?|meets? (?:all )?(?:requirements|acceptance criteria)|sign[- ]off|accepted by)\b[^.!?\n]*/i,
   ]);
   if (criterion) {
     return createRequirement("definition_of_done", "confirmed", criterion.text.trim(), "A completion or acceptance condition is stated.", text, criterion);

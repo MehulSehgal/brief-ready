@@ -72,6 +72,16 @@ test("recognizes responsibility statements in active and passive voice", () => {
   }
 });
 
+test("requires an explicit completion condition instead of treating launch as done", () => {
+  const launchOnly = analyzeRequest("Launch the site on March 20.")
+    .requirements.find((item) => item.category === "definition_of_done");
+  const successCondition = analyzeRequest("Success means the checkout works end to end.")
+    .requirements.find((item) => item.category === "definition_of_done");
+
+  assert.equal(launchOnly?.status, "missing");
+  assert.equal(successCondition?.status, "confirmed");
+});
+
 test("does not infer pages from feature names and preserves excluded feature statements", () => {
   const pages = analyzeRequest("We need a contact form and a gallery.");
   const pageListWithFeature = analyzeRequest("Pages include a contact form and a gallery.");

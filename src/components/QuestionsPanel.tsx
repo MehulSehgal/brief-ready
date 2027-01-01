@@ -34,7 +34,7 @@ export default function QuestionsPanel({ questions, onChange, onCopy }: Question
         {questions.map((question, index) => (
           <div className="question-editor" key={question.id}>
             <span className="question-index">{String(index + 1).padStart(2, "0")}</span>
-            <label className="min-w-0 flex-1">
+            <label className="question-text-control min-w-0 flex-1">
               <span className="sr-only">Question {index + 1}</span>
               <input
                 className="question-input"
@@ -43,7 +43,7 @@ export default function QuestionsPanel({ questions, onChange, onCopy }: Question
                 onChange={(event) => updateQuestion(question.id, { text: event.target.value })}
               />
             </label>
-            <label>
+            <label className="question-priority-control">
               <span className="sr-only">Priority</span>
               <select
                 className={`priority-select ${question.priority}`}
@@ -53,7 +53,7 @@ export default function QuestionsPanel({ questions, onChange, onCopy }: Question
                 {priorities.map((priority) => <option key={priority} value={priority}>{priority}</option>)}
               </select>
             </label>
-            <label className="hidden sm:block">
+            <label className="question-category-control hidden sm:block">
               <span className="sr-only">Related category</span>
               <select
                 className="category-select"

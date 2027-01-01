@@ -5,10 +5,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from analyzer import MAX_REQUEST_LENGTH, analyze_request
+from analyzer import MAX_BODY_LENGTH, MAX_REQUEST_LENGTH, analyze_request
 
 PUBLIC_DIR = Path(__file__).resolve().parent / "public"
-MAX_BODY_LENGTH = MAX_REQUEST_LENGTH * 4 + 1024
 
 
 class BriefReadyHandler(SimpleHTTPRequestHandler):

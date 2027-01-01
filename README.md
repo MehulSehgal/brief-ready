@@ -14,6 +14,12 @@ python3 server.py
 
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000). Stop the server with Ctrl+C. Choose a different port with `python3 server.py --port 8001`.
 
+## Deploy to Vercel
+
+1. Import this GitHub repository into Vercel.
+2. Keep the **Other** framework preset, with no build or install command. The included `vercel.json` serves `public/` and lets Vercel map `api/analyze.py` to `/api/analyze`.
+3. Deploy. No environment variables or third-party API keys are needed.
+
 ## Try it
 
 Load the included example or paste a request of up to 10,000 characters, then select **Build my brief**. Edit the draft fields, click a supporting quote to select it in the original, and copy the brief and open questions. Try a precise deadline and budget as well as vague words such as "modern" and "quickly."

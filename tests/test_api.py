@@ -5,6 +5,7 @@ from http.server import ThreadingHTTPServer
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+from api.analyze import handler as VercelAnalyzeHandler
 from server import BriefReadyHandler
 
 
@@ -56,6 +57,26 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("text/html", headers["Content-Type"])
         self.assertIn(b"BriefReady", body)
+
+    def test_vercel_function_handles_the_analysis_route(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), VercelAnalyzeHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        request = Request(
+            f"http://127.0.0.1:{server.server_port}/api/analyze",
+            data=json.dumps({"request": "We need a gallery."}).encode("utf-8"),
+            method="POST",
+            headers={"Content-Type": "application/json"},
+        )
+        try:
+            with urlopen(request) as response:
+                result = json.loads(response.read())
+                self.assertEqual(response.status, 200)
+                self.assertEqual(result["original_request"], "We need a gallery.")
+        finally:
+            server.shutdown()
+            thread.join()
+            server.server_close()
 
 
 if __name__ == "__main__":

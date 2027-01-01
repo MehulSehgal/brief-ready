@@ -3,6 +3,7 @@ from collections.abc import Callable
 from typing import Literal, TypedDict
 
 MAX_REQUEST_LENGTH = 10_000
+MAX_BODY_LENGTH = MAX_REQUEST_LENGTH * 4 + 1024
 
 FindingStatus = Literal["confirmed", "unclear", "missing"]
 
